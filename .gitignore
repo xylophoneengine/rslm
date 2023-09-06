@@ -1,0 +1,17 @@
+# folders
+**/__pycache__/**
+**/.vscode/**
+contract/**
+playground/**
+
+# file types
+**/*.png
+**/*.pdf
+**/*minicom*.cap
+**/*.ipynb
+
+# specific files
+arbeitszeit.txt
+**/*stupid*.py
+**/*playground*.py
+**/*tutorial*.py
