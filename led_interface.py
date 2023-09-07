@@ -1,42 +1,184 @@
+import logging
 import threading
 from queue import Queue, Empty
 from time import sleep
-import logging
-from typing import Any, Optional, Callable
-from led_command_lib import GenericCommand
-import led_command_lib.led as led_cmds
-import led_command_lib.common as common_cmds
-import led_command_lib.power as power_cmds
+from typing import Any, Dict, List, Optional, Callable, Union
+
+from led_command_lib import GenericCommand, GenericCommandBuilder
+import serial
+import tomllib_python311
 
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
+# this constant is the section name in which the hardware configuration is stored
+# take a look at the default toml file for more information
+HARDWARE_CONFIG_SECTION: str = "HARDWARE_INFO"
+
 
 class HWInterface:
-    ...
+    """
+        This class is a serial wrapper based on the PySerial library.
+        It is used in the project to send commands to the hardware and
+        retrieve its responses.
+    """
+    def __init__(
+        self,
+        config_dict: Dict[str, Any]
+        # a dictionary containing the configuration
+        # just pass the HARDWARE_CONFIG_SECTION section from the toml config file as a dict
+    ) -> None:
+        # the serial port as a string. in linux '/dev/tty*' and in windows 'COM*'
+        self.port_url: str = config_dict["port"]
+        # the serial.Serial instance
+        self.port: serial.Serial = serial.Serial(
+            port=config_dict["port"],
+            baudrate=config_dict["baudrate"],
+            bytesize=config_dict["bytesize"],
+            parity=config_dict["parity"],
+            stopbits=config_dict["stopbits"],
+            timeout=config_dict["read_timeout"],
+            write_timeout=config_dict["write_timeout"],
+        )  # port is opened by object creation
+        # message encoding. most of the times its 'utf-8'
+        self.encoding: str = config_dict["encoding"]
+        # line feed character used by the device to terminate lines.
+        self.LF: str = config_dict["line_terminator"]  # most likely '\r\n'
+        # linefeed character length in bytes
+        self.LF_len: int = len(bytes(self.LF, self.encoding))
+        # termination character used by the hardware to indicate the end of a message
+        # in engineering sample '# ' was used
+        self.msg_terminator: str = config_dict["message_terminator"]
+        # input buffer size of hardware in bytes
+        # engineering sample had a buffer size of 8
+        self.max_serial_buffer_size: int = config_dict["max_serial_buffer_size"]
+        # close port. port is re-opened when used
+        self.port.close()
+
+    def execute(
+        self,
+        cmd_str: Union[str, List[str]],
+    ) -> Optional[Union[str, List[str]]]:
+        """
+            writes the passed string to the serial port and returns the received message as a string
+            throws Exceptions if something goes wrong.
+            Error handling needs to be performed by the caller.
+        """
+        def __execute_single_str(cmd: str) -> Optional[str]:
+            chunked_cmd: List[bytes] = [
+                bytes(cmd[_i: _i + 8], self.encoding)
+                for _i in range(
+                    0,
+                    len(cmd),
+                    self.max_serial_buffer_size
+                )
+            ]
+            cmd_echo: str = ""
+            for chunk in chunked_cmd:
+                _actual_l: int = len(chunk)
+                _l: int = self.port.write(chunk)
+                assert _l is not None, "Expected number of written bytes. Received None."
+                assert _l == len(chunk), f"Message was {_actual_l} bytes long, but {_l} were written."
+                cmd_echo += self.port.read(_actual_l).decode(self.encoding)
+            if cmd != cmd_echo:
+                logging.critical(
+                    """
+        Unknown error. Sent message and message confirmation are not identical.
+        Sent Message: %s
+        Received Message: '%s'""",
+                    cmd,
+                    cmd_echo
+                )
+            assert cmd == cmd_echo, "Sent message and message confirmation are not identical."
+            self.port.write(bytes(self.LF, self.encoding))  # execute command
+            self.port.read(self.LF_len)
+            answer: str = self.port.read_until(
+                bytes(self.msg_terminator, self.encoding)
+            ).decode(self.encoding)
+            return answer
+
+        def __execute_list_of_str(cmds: List[str]) -> Optional[List[str]]:
+            return list(map(__execute_single_str, cmds))
+
+        try:
+            if not self.port.is_open:
+                self.port.open()
+
+            # force buffer clear
+            self.port.write(bytes(self.LF, self.encoding))
+            self.port.write(bytes(self.LF, self.encoding))
+            self.port.read_all()
+            sleep(0.5)
+            self.port.reset_input_buffer()
+            self.port.reset_output_buffer()
+
+            assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
+            if isinstance(cmd_str, str):
+                return __execute_single_str(cmd_str)
+            # elif isinstance(cmd_str, list):
+            return __execute_list_of_str(cmd_str)
+
+        except serial.SerialTimeoutException as ser_timeout:
+            logging.error(
+                "Serial Timeout."
+            )
+            logging.exception(
+                ser_timeout
+            )
+            self.port.close()
+        except serial.SerialException as ser_except:
+            logging.critical("Serial Error.")
+            logging.exception(
+                ser_except
+            )
+            self.port.close()
+        except Exception as _e:
+            logging.critical("Unexpected exception.")
+            logging.exception(_e)
+            raise _e
+
+    def close_port(self) -> None:
+        if self.port.is_open:
+            self.port.close()
 
 
-def execute_command(hw: HWInterface, cmd: GenericCommand) -> None:
-    try:
-        raise NotImplementedError()
-    except KeyboardInterrupt as _k:
-        logging.info("Encountered KeyboardInterrupt.")
-        raise _k
-    except Exception as e:
-        logging.exception("Encountered unexpected Exception.")
-        raise e
+def execute_command(
+    hw: HWInterface,
+    cmd: Union[GenericCommand, List[GenericCommand]],
+    retries: int = 2
+) -> None:
+    """
+        reference wrapper function implementation
+        for sending commands to the serial device
+        and storing the received answers
+    """
+    for _ in range(retries):
+        try:
+            result: Optional[str] = hw.execute_string(cmd.get_executable_string())
+            if result:
+                cmd.set_cmd_result(result)
+                return
+            continue
+        except KeyboardInterrupt as _k:
+            logging.info("Encountered KeyboardInterrupt.")
+            raise _k
+        except Exception as e:
+            logging.exception("Encountered unexpected Exception.")
+            raise e
 
 
 class CmdExecutor:
     def __init__(
-            self,
-            hw_interface: Optional[HWInterface] = None,
-            hw_response_callable: Callable = execute_command,
-            daemon_mode: bool = False,
-            config_file: str = "./hw_config.toml"
+        self,
+        hw_interface: Optional[HWInterface] = None,
+        hw_response_callable: Callable = execute_command,
+        daemon_mode: bool = False,
+        config_file: str = "./hw_config.toml"
     ):
         GenericCommand.read_config(config_path=config_file)
-        self.hw: HWInterface = hw_interface if hw_interface else HWInterface()
+        self.hw: HWInterface = hw_interface if hw_interface else HWInterface(
+            tomllib_python311.load(open(config_file, "rb"))[HARDWARE_CONFIG_SECTION]
+        )
         self.hw_response_callable: Callable = hw_response_callable
         self.input_queue: Queue[GenericCommand] = Queue()
         # self.output_queue: Queue[GenericCommand] = Queue()
@@ -105,6 +247,7 @@ class CmdExecutor:
         """
         logging.debug("Killing CommandExecutor in 2 seconds")
         sleep(2)
+        self.hw.close_port()
         if self.is_deamon or self.running is False:
             return
         logging.debug("Now killing CommandExecutor")
@@ -218,7 +361,7 @@ class LedControl:
         return return_val
 
     def led_version(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedVersion()
+        cmd: GenericCommand = GenericCommandBuilder.led_version()
         return self.__execute_cmd(cmd)
 
     def led_config(
@@ -226,9 +369,7 @@ class LedControl:
         bus: int,
         addr: int
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedConfig()
-        cmd.set_bus(bus)
-        cmd.set_addr(addr)
+        cmd: GenericCommand = GenericCommandBuilder.led_config(bus=bus, addr=addr)
         return self.__execute_cmd(cmd)
 
     def led_pwm(
@@ -236,9 +377,7 @@ class LedControl:
         channel: int,
         duty: int
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedPwm()
-        cmd.set_channel(channel)
-        cmd.set_duty(duty)
+        cmd: GenericCommand = GenericCommandBuilder.led_pwm(channel=channel, duty=duty)
         return self.__execute_cmd(cmd)
 
     def led_current(
@@ -248,11 +387,12 @@ class LedControl:
         ch: str,
         current: int,
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedCurrent()
-        cmd.set_bus(bus)
-        cmd.set_addr(addr)
-        cmd.set_ch(ch)
-        cmd.set_current(current)
+        cmd: GenericCommand = GenericCommandBuilder.led_current(
+            bus=bus,
+            addr=addr,
+            ch=ch,
+            current=current
+        )
         return self.__execute_cmd(cmd)
 
     def led_driver_pwm(
@@ -262,11 +402,12 @@ class LedControl:
         ch: str,
         value: int
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedDriverPwm()
-        cmd.set_bus(bus)
-        cmd.set_addr(addr)
-        cmd.set_ch(ch)
-        cmd.set_value(value)
+        cmd: GenericCommand = GenericCommandBuilder.led_driver_pwm(
+            bus=bus,
+            addr=addr,
+            ch=ch,
+            value=value
+        )
         return self.__execute_privileged_cmd(cmd)
 
     def led_driver_dac(
@@ -276,48 +417,47 @@ class LedControl:
         ch: str,
         value: Any
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedDriverDac()
-        cmd.set_bus(bus)
-        cmd.set_addr(addr)
-        cmd.set_ch(ch)
-        cmd.set_value(value)
+        cmd: GenericCommand = GenericCommandBuilder.led_driver_dac(
+            bus=bus,
+            addr=addr,
+            ch=ch,
+            value=value
+        )
         # TODO: find out which type value is
         return self.__execute_privileged_cmd(cmd)
 
     def led_enable(self, board: int) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedEnable()
-        cmd.set_board(board)
+        cmd: GenericCommand = GenericCommandBuilder.led_enable(board=board)
         return self.__execute_privileged_cmd(cmd)
 
     def led_disable(self, board: int) -> Optional[GenericCommand]:
-        cmd: GenericCommand = led_cmds.LedDisable()
-        cmd.set_board(board)
+        cmd: GenericCommand = GenericCommandBuilder.led_disable(board=board)
         return self.__execute_privileged_cmd(cmd)
 
     def info(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.Info()
+        cmd: GenericCommand = GenericCommandBuilder.info()
         return self.__execute_cmd(cmd)
 
     def restart(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.Restart()
+        cmd: GenericCommand = GenericCommandBuilder.restart()
         return self.__execute_cmd(cmd)
 
     def stop(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.Stop()
+        cmd: GenericCommand = GenericCommandBuilder.stop()
         return self.__execute_cmd(cmd)
 
     def status_led(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.StatusLed()
+        cmd: GenericCommand = GenericCommandBuilder.status_led()
         return self.__execute_cmd(cmd)
 
     def game_mode_status(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.GameModeStatus()
+        cmd: GenericCommand = GenericCommandBuilder.game_mode_status()
         return self.__execute_cmd(cmd)
 
     def game_mode(self, enter_gamemode: bool) -> Optional[GenericCommand]:
-        cmd: GenericCommand = common_cmds.GameMode(enter_gamemode=enter_gamemode)
+        cmd: GenericCommand = GenericCommandBuilder.game_mode(enter_gamemode=enter_gamemode)
         return self.__execute_cmd(cmd)
 
     def power_status(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = power_cmds.PowerStatus()
+        cmd: GenericCommand = GenericCommandBuilder.power_status()
         return self.__execute_cmd(cmd)

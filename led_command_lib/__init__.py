@@ -8,6 +8,11 @@ import logging
 from os.path import abspath
 import types
 
+import common as _common
+import led as _led
+import power as _power
+# import tec as _tec  # TODO implement Tec commmands
+
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 API_CONFIG_SECTION_ID: str = "API"
@@ -341,3 +346,136 @@ class GenericCommand(ABC):
             raise NotImplementedError(
                 f"Specified parameter type '{param_name}' of '{specified_param_type}' is not supported."
             )
+
+
+class GenericCommandBuilder:
+    @staticmethod
+    def __assert_config_status() -> None:
+        if not GenericCommand.hardware_config:
+            """parse config toml and set dict"""
+            raise AttributeError("No config was loaded. Please configure the GenericCommand first.")
+
+    @staticmethod
+    def info() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.Info()
+
+    @staticmethod
+    def restart() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.Restart()
+
+    @staticmethod
+    def stop() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.Stop()
+
+    @staticmethod
+    def status_led() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.StatusLed()
+
+    @staticmethod
+    def game_mode_status() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.GameModeStatus()
+
+    @staticmethod
+    def game_mode(enter_gamemode: bool) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _common.GameMode(enter_gamemode=enter_gamemode)
+
+    @staticmethod
+    def led_version() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedVersion()
+        return cmd
+
+    @staticmethod
+    def led_config(
+        bus: int,
+        addr: int
+    ) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedConfig()
+        cmd.set_bus(bus)
+        cmd.set_addr(addr)
+        return cmd
+
+    @staticmethod
+    def led_pwm(
+        channel: int,
+        duty: int
+    ) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedPwm()
+        cmd.set_channel(channel)
+        cmd.set_duty(duty)
+        return cmd
+
+    @staticmethod
+    def led_current(
+        bus: int,
+        addr: str,
+        ch: str,
+        current: int,
+    ) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedCurrent()
+        cmd.set_bus(bus)
+        cmd.set_addr(addr)
+        cmd.set_ch(ch)
+        cmd.set_current(current)
+        return cmd
+
+    @staticmethod
+    def led_driver_pwm(
+        bus: int,
+        addr: str,
+        ch: str,
+        value: int
+    ) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedDriverPwm()
+        cmd.set_bus(bus)
+        cmd.set_addr(addr)
+        cmd.set_ch(ch)
+        cmd.set_value(value)
+        return cmd
+
+    @staticmethod
+    def led_driver_dac(
+        bus: int,
+        addr: str,
+        ch: str,
+        value: Any
+    ) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedDriverDac()
+        cmd.set_bus(bus)
+        cmd.set_addr(addr)
+        cmd.set_ch(ch)
+        cmd.set_value(value)
+        # TODO: find out which type value is
+        return cmd
+
+    @staticmethod
+    def led_enable(board: int) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedEnable()
+        cmd.set_board(board)
+        return cmd
+
+    @staticmethod
+    def led_disable(board: int) -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.LedDisable()
+        cmd.set_board(board)
+        return cmd
+
+    @staticmethod
+    def power_status() -> GenericCommand:
+        GenericCommandBuilder.__assert_config_status()
+        return _power.PowerStatus()
+
+    # TODO implement Tec commmands

@@ -61,7 +61,18 @@
 
 [HARDWARE_INFO]
 # This sections contains hardware descriptions
-usb_port = "/dev/tty/tty0" # the USB port which is connected with the device
+# Please DO NOT EDIT if you do not know what you are doing
+port = "/dev/ttyACM0" # the USB port which is connected with the device
+baudrate = 115200 # integer baudrate of the serial device
+bytesize = 8 # byte size of messages
+parity = "N" # 'N', 'E', 'O', 'M', or, 'S'
+stopbits = 1 # 1, 1.5, or, 2
+read_timeout = 1.0 # max time to wait on read operations in seconds
+write_timeout = 1.0 # max time to wait on write operations in seconds
+max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
+line_terminator = "\r\n" # character used to encode a new line
+message_terminator = "# " # characters used to encode the end of mesdsages sent by serial device
+encoding = "utf-8"
 
 [API]
 # This section contains configuration flags for the API

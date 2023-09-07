@@ -25,3 +25,5 @@ class Tec(BaseTecCommand):
     def __init__(self):
         super().__init__('tec')
         raise NotImplementedError("tec commands are currently not supported")
+
+# TODO implement Tec commmands
