@@ -15,5 +15,7 @@ serial_bugs/**
 arbeitszeit.txt
 **/*stupid*.py
 **/*playground*.py
+**/*playground*.ipynb
 **/*tutorial*.py
 git_ssh_setup.txt
+**/*playground*.xml

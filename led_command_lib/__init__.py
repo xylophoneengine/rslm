@@ -1,4 +1,4 @@
-from typing import Any, List, Optional, Dict
+from typing import Any, List, Optional, Dict, Union
 from abc import abstractmethod, ABC
 from numbers import Number
 import uuid
@@ -7,6 +7,8 @@ import tomllib_python311 as tomllib
 import logging
 from os.path import abspath
 import types
+import importlib
+import xml.etree.ElementTree as ET
 
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -94,6 +96,14 @@ class GenericCommand(ABC):
 
         self.execution_suceeded: threading.Event = threading.Event()
         """stores if execution was successful"""
+
+        self.delay_seconds: float = 0
+        """
+            field where user can store how many seconds is to be waited after executing this
+            command in a series of commands. The idea is that the user can create a list of commands
+            and that a command executor takes that list, executes a command and then waits for X
+            seconds before executing the next command.
+        """
 
     def set_cmd_as_executed(self):
         self.executed.set()
@@ -394,6 +404,18 @@ class GenericCommand(ABC):
                 f"Specified parameter type '{param_name}' of '{specified_param_type}' is not supported."
             )
 
+    def serialize(self) -> ET.Element:
+        serialized_cmd: ET.Element = ET.Element("LedCommand")
+        serialized_cmd.set("module", self.__module__)
+        serialized_cmd.set("type", self.__class__.__name__)
+        serialized_cmd.set("delayInSeconds", str(self.delay_seconds))
+        for param in self.sorted_param_list:
+            serialized_param: ET.Element = ET.SubElement(serialized_cmd, param)
+            value: Any = self.__getattribute__(param)
+            serialized_param.text = str(value)
+            serialized_param.set("type", self.__get_config()[param]["type"])
+        return serialized_cmd
+
 
 # import sub modules only after GnericCommand defintion to prevent circular import
 try:
@@ -440,7 +462,9 @@ class GenericCommandBuilder:
     @staticmethod
     def game_mode(enter_gamemode: bool) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
-        return _common.GameMode(enter_gamemode=enter_gamemode)
+        cmd: GenericCommand = _common.GameMode()
+        cmd.set_enter_gamemode = enter_gamemode
+        return cmd
 
     @staticmethod
     def led_version() -> GenericCommand:
@@ -536,3 +560,110 @@ class GenericCommandBuilder:
         return _power.PowerStatus()
 
     # TODO implement Tec commmands
+
+
+def serialize_generic_command_program(
+    cmds: Union[
+        GenericCommand,
+        List[
+            Union[
+                GenericCommand,
+                List[GenericCommand]
+            ]
+        ]
+    ]
+) -> ET.ElementTree:
+    def __serialize(_cmds) -> ET.Element:
+        if isinstance(_cmds, GenericCommand):
+            return _cmds.serialize()
+        assert isinstance(_cmds, list)
+
+        list_root: ET.Element = ET.Element("ConsecutiveCommands")
+        for element in _cmds:
+            if isinstance(element, GenericCommand):
+                element.delay_seconds = 0
+                list_root.append(element.serialize())
+            elif isinstance(element, list):
+                list_root.append(__serialize(element))
+            else:
+                raise AssertionError(
+                    f"Element not GenericCommand or List[GenericCommand], but'{type(element)}'."
+                )
+        return list_root
+
+    root_element = ET.Element("LedCommandPlaylist")
+    if isinstance(cmds, GenericCommand):
+        root_element.append(__serialize(cmds))
+        return ET.ElementTree(root_element)
+    elif isinstance(cmds, list):
+        for cmd in cmds:
+            root_element.append(__serialize(cmd))
+        return ET.ElementTree(root_element)
+
+    raise AssertionError(f"Element not GenericCommand or List[GenericCommand], but'{type(cmds)}'.")
+
+
+def deserialize_generic_command_program(
+    xml_root: Union[ET.ElementTree, str]
+) -> Union[
+    GenericCommand,
+    List[GenericCommand]
+]:
+    """
+        this methods takes xml serialized GenericCommands as input and returns a recursive list of
+        GenericCommands.
+        All recursively contained lists of GenericCommands are sets of Commands which are to
+        be directly executed on after the other in the order of the list.
+    """
+    def __deserialize(_xml_element) -> Union[
+        GenericCommand,
+        List[GenericCommand]
+    ]:
+        program: List[Any] = []
+        if _xml_element.tag == "LedCommandPlaylist":
+            for child in _xml_element:
+                program.append(__deserialize(child))
+        elif _xml_element.tag == "ConsecutiveCommands":
+            for child in _xml_element:
+                program.append(__deserialize(child))
+        elif _xml_element.tag == "LedCommand":
+            module_name: str = _xml_element.get("module")
+            class_name: str = _xml_element.get("type")
+            delay_seconds: float = float(_xml_element.get("delayInSeconds"))
+            cmd: GenericCommand = getattr(
+                importlib.import_module(module_name),
+                class_name
+            )()
+            cmd.delay_seconds = delay_seconds
+            for param in _xml_element:
+                param_name: str = param.tag
+                param_type: str = param.get("type")
+                if not param.text or param.text == "None":
+                    logging.critical(
+                        "Parameter '%s' was serialized without a value.",
+                        param.tag
+                    )
+                if param_type == "string":
+                    cmd.__setattr__(param_name, str(param.text))
+                elif param_type == "int":
+                    cmd.__setattr__(param_name, int(param.text))
+                elif param_type == "float":
+                    cmd.__setattr__(param_name, int(param.text))
+                elif param_type == "bool":
+                    cmd.__setattr__(param_name, bool(param.text))
+                else:
+                    raise AssertionError(
+                        f"Unknown parameter type '{param_type}'. Expected str, bool, int, or float."
+                    )
+            return cmd
+        else:
+            raise AssertionError("Unknown XML-tag '{_xml_element.tag}'.")
+        return program
+
+    if isinstance(xml_root, ET.ElementTree):
+        return __deserialize(xml_root.getroot())
+    elif isinstance(xml_root, ET.Element):
+        return __deserialize(xml_root)
+    return __deserialize(
+        ET.parse(xml_root).getroot()
+    )

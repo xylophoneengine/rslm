@@ -150,11 +150,10 @@ class GameMode(BaseCommonCommand):
     'gamemode 1' enter privileged mode
     """
     def __init__(
-        self,
-        enter_gamemode: bool = False
+        self
     ):
         super().__init__('gamemode', ['enter_gamemode'])
-        self.enter_gamemode: bool = enter_gamemode
+        self.enter_gamemode: bool = None
 
     def to_str(self):
         """Overrides GenericCommand.to_str()
