@@ -1,5 +1,19 @@
 # Kuehlschrank
 
+## #!AZ Todo
+1) add an installation instructions section
+1) include software requirements
+1) complete inline documentation
+1) update README.md and add documentation
+1) add more demos
+
+## Demos
+The demo folder contains samples of how to use this API in your own projects.
+
+Available demos:
+| File | Description | How to start demo |
+| --- | --- | --- |
+| demos/streamlit_proof_of_concept.py | A very basic Streamlit app with which you can start and stop the API. A button to execute the 'info' command is given as well | ```streamlit run .demos/streamlit_proof_of_concept.py``` |
 
 
 ## Getting started

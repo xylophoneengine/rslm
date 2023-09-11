@@ -8,10 +8,6 @@ import logging
 from os.path import abspath
 import types
 
-import common as _common
-import led as _led
-import power as _power
-# import tec as _tec  # TODO implement Tec commmands
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
@@ -62,8 +58,11 @@ class GenericCommand(ABC):
         self.base_command: str = base_command
         """the command without parameters"""
 
-        self.__hw_return_val: Optional[str] = None
+        self._hw_return_val: Optional[str] = None
         """the return value from hardware as a string"""
+
+        self._hw_return_val_dict: Optional[Dict[str, Any]] = None
+        """the return value from hardware as a dict"""
 
         self.needs_gamemode: bool = needs_gamemode
         """boolean flag indicating if this command needs elevated priviliges"""
@@ -89,6 +88,21 @@ class GenericCommand(ABC):
             section name where command specifications are stored in the config toml-file
             value is to be set by sub classes
         """
+
+        self.executed: threading.Event = threading.Event()
+        """stores if cmd was executed. to be set by executor"""
+
+        self.execution_suceeded: threading.Event = threading.Event()
+        """stores if execution was successful"""
+
+    def set_cmd_as_executed(self):
+        self.executed.set()
+
+    def was_executed(self) -> bool:
+        return self.executed.isSet()
+
+    def execution_successful(self) -> bool:
+        return self.execution_suceeded.isSet()
 
     def generic_getter(self, attr: str):
         """access value of passed attribute
@@ -131,18 +145,51 @@ class GenericCommand(ABC):
         return self.__setattr__(attr, value)
 
     def set_cmd_result(self, msg: str):
-        """the execution result of this command is stored with this method
+        """the execution result of this command is stored with this method.
+            Result is parsed for needed data and stored in a dict.
+
+            take a look at
+                GenericCommand.__hw_return_val
+                GenericCommand.__hw_return_val_dict
+                GenericCommand.__parse_cmd_result()
+
+            inheriting classes should implement result validity checking by overriding this or the
+            GenericCommand.__parse_cmd_result() method.
+            An AssertionError is propagated to the caller of this method if result is not valid.
+
             Args:
                 msg (str): execution result as string
         """
-        self.__hw_return_val = msg
+        self._parse_cmd_result(msg=msg)
+        self.execution_suceeded.set()
 
-    def get_cmd_result(self) -> Optional[str]:
+    @abstractmethod
+    def _parse_cmd_result(self, msg: str) -> None:
+        """Result parsing and structured storage into a dict.
+            This method needs to be overriden by each command.
+
+            inheriting classes should implement result validity checking by overriding this or the
+            GenericCommand.__parse_cmd_result() method.
+
+            An AssertionError is propagated to the caller of this method if result is not valid.
+        """
+        self._hw_return_val = msg
+        self._hw_return_val_dict = None
+
+    def get_cmd_result_as_dict(self) -> Optional[Dict[str, Any]]:
+        """the execution result of this command is accessed with this method
+
+            Returns:
+                Dict[str, Any] or None: execution result as string if applicable
+        """
+        return self._hw_return_val_dict
+
+    def get_cmd_result_as_str(self) -> Optional[str]:
         """the execution result of this command is accessed with this method
             Returns:
                 str or None: execution result as string if applicable
         """
-        return self.__hw_return_val if not self.timed_out.is_set() else None
+        return self._hw_return_val
 
     # def cmd_result_is_none(self) -> bool:
     #     """returns true if cmd result is None"""
@@ -346,6 +393,16 @@ class GenericCommand(ABC):
             raise NotImplementedError(
                 f"Specified parameter type '{param_name}' of '{specified_param_type}' is not supported."
             )
+
+
+# import sub modules only after GnericCommand defintion to prevent circular import
+try:
+    from . import common as _common
+    from . import led as _led
+    from . import power as _power
+    # import tec as _tec  # TODO implement Tec commmands
+except ImportError as e:
+    raise e
 
 
 class GenericCommandBuilder:

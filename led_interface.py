@@ -115,8 +115,11 @@ class HWInterface:
             assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
             if isinstance(cmd_str, str):
                 return __execute_single_str(cmd_str)
-            # elif isinstance(cmd_str, list):
-            return __execute_list_of_str(cmd_str)
+            if isinstance(cmd_str, list):
+                for _ in cmd_str:
+                    isinstance(_, str)
+                return __execute_list_of_str(cmd_str)
+            raise AssertionError("Expected str or List[str]")
 
         except serial.SerialTimeoutException as ser_timeout:
             logging.error(
@@ -152,19 +155,42 @@ def execute_command(
         for sending commands to the serial device
         and storing the received answers
     """
-    for _ in range(retries):
-        try:
-            result: Optional[str] = hw.execute_string(cmd.get_executable_string())
-            if result:
-                cmd.set_cmd_result(result)
-                return
-            continue
-        except KeyboardInterrupt as _k:
-            logging.info("Encountered KeyboardInterrupt.")
-            raise _k
-        except Exception as e:
-            logging.exception("Encountered unexpected Exception.")
-            raise e
+    def __execute_single_command(_hw: HWInterface, _cmd: GenericCommand, _retries: int) -> bool:
+        for retry_num in range(_retries):
+            try:
+                result: Optional[str] = _hw.execute(_cmd.get_executable_string())
+                if result:
+                    _cmd.set_cmd_result(result)
+                    return True
+                return False
+            except KeyboardInterrupt as _k:
+                logging.info("Encountered KeyboardInterrupt.")
+                raise _k
+            except Exception as e:
+                logging.exception("Encountered unexpected Exception.")
+                if retry_num < retries - 1:
+                    continue
+                raise e
+        return False
+
+    def __execute_multiple_command(
+        _hw: HWInterface,
+        _cmds: List[GenericCommand],
+        _retries: int
+    ) -> None:
+        for cmd in _cmds:
+            success: bool = __execute_single_command(_hw, cmd, _retries)
+            if not success:
+                break
+
+    if isinstance(cmd, GenericCommand):
+        __execute_single_command(hw, cmd, retries)
+    elif isinstance(cmd, list):
+        for _ in cmd:
+            assert isinstance(_, GenericCommand)
+        __execute_multiple_command(hw, cmd, retries)
+    else:
+        raise AssertionError(f"Input is not of type GenericCommand. It is {type(cmd)}")
 
 
 class CmdExecutor:
@@ -290,7 +316,7 @@ def __command_execution_thread(
     Result: '%s'""",
                 cmd.uuid,
                 str(cmd),
-                cmd.get_cmd_result()
+                cmd.get_cmd_result_as_str()
             )
         else:
             logging.error(
@@ -345,7 +371,7 @@ class LedControl:
             )
             _t.start()
             _t.join()
-            return cmd if cmd.get_cmd_result() else None
+            return cmd if cmd.get_cmd_result_as_str() else None
 
     def __execute_privileged_cmd(self, cmd: GenericCommand) -> Optional[GenericCommand]:
         try:

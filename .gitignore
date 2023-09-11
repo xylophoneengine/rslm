@@ -3,6 +3,7 @@
 **/.vscode/**
 contract/**
 playground/**
+serial_bugs/**
 
 # file types
 **/*.png
