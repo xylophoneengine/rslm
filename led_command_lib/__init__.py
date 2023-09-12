@@ -27,25 +27,28 @@ API_CONFIG_PARAM_TYPE_BOOL_ID: str = "bool"
 def _make_getter(attr):
     def getter(self):
         return self.generic_getter(self, attr)
+
     return getter
 
 
 def _make_setter(attr):
     def setter(self, value: Any):
         return self.generic_setter(attr=attr, value=value)
+
     return setter
 
 
 class GenericCommand(ABC):
-    hardware_config_file: str = None
+    hardware_config_file: Optional[str] = None
     hardware_config: Optional[Dict[str, Dict[str, Any]]] = None
     """Generic base class for all Commands"""
+
     @abstractmethod
     def __init__(
         self,
         base_command: str,
         ordered_param_name_list: List[str] = [],
-        needs_gamemode: bool = False
+        needs_gamemode: bool = False,
     ):
         # if self.__class__ is GenericCommand:
         #     logging.critical("GenericCommand is an abstract class. Please subtype.")
@@ -76,8 +79,8 @@ class GenericCommand(ABC):
             # add getter and setters
             _: str = attr.replace(" ", "_")
             # use MethodType to cast dynamic method to instance method
-            self.__dict__[f'get_{_}'] = types.MethodType(_make_getter(attr), self)
-            self.__dict__[f'set_{_}'] = types.MethodType(_make_setter(attr), self)
+            self.__dict__[f"get_{_}"] = types.MethodType(_make_getter(attr), self)
+            self.__dict__[f"set_{_}"] = types.MethodType(_make_setter(attr), self)
 
         self.uuid: uuid.UUID = uuid.uuid4()
         """uuid for command identification"""
@@ -85,7 +88,7 @@ class GenericCommand(ABC):
         self.timed_out: threading.Event = threading.Event()
         """timeout flag. if set a timeout occured during execution"""
 
-        self.config_section_name: str = None
+        self.config_section_name: Optional[str] = None
         """
             section name where command specifications are stored in the config toml-file
             value is to be set by sub classes
@@ -106,7 +109,8 @@ class GenericCommand(ABC):
         """
 
     def set_cmd_as_executed(self):
-        self.executed.set()
+        if not self.executed.isSet():
+            self.executed.set()
 
     def was_executed(self) -> bool:
         return self.executed.isSet()
@@ -116,18 +120,18 @@ class GenericCommand(ABC):
 
     def generic_getter(self, attr: str):
         """access value of passed attribute
-                Args:
-                    attr (str): name of the attribute
-                Returns:
-                    Any: value of the attribute
+        Args:
+            attr (str): name of the attribute
+        Returns:
+            Any: value of the attribute
         """
         return self.__getattribute__(attr)
 
     def generic_setter(self, attr: str, value: Any):
         """set value of the passed attribute
-            Args:
-                attr (str): name of the attribute to be set
-                val (Any): the new value of the attribute
+        Args:
+            attr (str): name of the attribute to be set
+            val (Any): the new value of the attribute
         """
         return self.__setattr__(attr, value)
 
@@ -135,53 +139,69 @@ class GenericCommand(ABC):
         self,
         attr: str,
         value: Number,
-        min_val: Number = None,
-        max_val: Number = None
+        min_val: Optional[Number] = None,
+        max_val: Optional[Number] = None,
     ):
         """set value of the passed attribute if it is a value between min and max
-            Args:
-                attr (str): name of the attribute to be set
-                val (Number): the new value of the attribute
-                min_val (Number): minimum allowed value
-                max_val (Numer): maximum allowed value
+        Args:
+            attr (str): name of the attribute to be set
+            val (Number): the new value of the attribute
+            min_val (Number): minimum allowed value
+            max_val (Numer): maximum allowed value
         """
-        if not min_val:
-            min_val = self.__getattribute__(f"minval_{attr}")
-        if not max_val:
-            max_val = self.__getattribute__(f"maxval_{attr}")
+        if min_val:
+            _min_val = min_val
+        else:
+            _min_val: Number = self.__getattribute__(f"minval_{attr}")
 
-        assert value >= min_val, f"{attr} must be greater than or equal to {min_val}"
-        assert value <= max_val, f"{attr} must be lesser than or equal to {max_val}"
+        if max_val:
+            _max_val: Number = max_val
+        else:
+            _max_val: Number = self.__getattribute__(f"maxval_{attr}")
+
+        assert value >= _min_val, f"{attr} must be greater than or equal to {min_val}"  # type: ignore
+        assert value <= _max_val, f"{attr} must be lesser than or equal to {max_val}"  # type: ignore
         return self.__setattr__(attr, value)
 
     def set_cmd_result(self, msg: str):
         """the execution result of this command is stored with this method.
-            Result is parsed for needed data and stored in a dict.
+        Result is parsed for needed data and stored in a dict.
 
-            take a look at
-                GenericCommand.__hw_return_val
-                GenericCommand.__hw_return_val_dict
-                GenericCommand.__parse_cmd_result()
+        take a look at
+            GenericCommand.__hw_return_val
+            GenericCommand.__hw_return_val_dict
+            GenericCommand.__parse_cmd_result()
 
-            inheriting classes should implement result validity checking by overriding this or the
-            GenericCommand.__parse_cmd_result() method.
-            An AssertionError is propagated to the caller of this method if result is not valid.
+        inheriting classes should implement result validity checking by overriding this or the
+        GenericCommand.__parse_cmd_result() method.
+        An AssertionError is propagated to the caller of this method if result is not valid.
 
-            Args:
-                msg (str): execution result as string
+        Args:
+            msg (str): execution result as string
         """
         self._parse_cmd_result(msg=msg)
         self.execution_suceeded.set()
+        self.set_cmd_as_executed()
+        logging.debug(
+            """
+    Command execution successful.
+    ID: %s
+    Command: '%s'
+    Result: '%s'""",
+            self.uuid,
+            str(self),
+            self.get_cmd_result_as_str(),
+        )
 
     @abstractmethod
     def _parse_cmd_result(self, msg: str) -> None:
         """Result parsing and structured storage into a dict.
-            This method needs to be overriden by each command.
+        This method needs to be overriden by each command.
 
-            inheriting classes should implement result validity checking by overriding this or the
-            GenericCommand.__parse_cmd_result() method.
+        inheriting classes should implement result validity checking by overriding this or the
+        GenericCommand.__parse_cmd_result() method.
 
-            An AssertionError is propagated to the caller of this method if result is not valid.
+        An AssertionError is propagated to the caller of this method if result is not valid.
         """
         self._hw_return_val = msg
         self._hw_return_val_dict = None
@@ -189,15 +209,15 @@ class GenericCommand(ABC):
     def get_cmd_result_as_dict(self) -> Optional[Dict[str, Any]]:
         """the execution result of this command is accessed with this method
 
-            Returns:
-                Dict[str, Any] or None: execution result as string if applicable
+        Returns:
+            Dict[str, Any] or None: execution result as string if applicable
         """
         return self._hw_return_val_dict
 
     def get_cmd_result_as_str(self) -> Optional[str]:
         """the execution result of this command is accessed with this method
-            Returns:
-                str or None: execution result as string if applicable
+        Returns:
+            str or None: execution result as string if applicable
         """
         return self._hw_return_val
 
@@ -218,20 +238,25 @@ class GenericCommand(ABC):
 
     def get_executable_string(self) -> str:
         """
-            returns the stringh which can be executed.
-            Raises Union[AssertionError, AttributeError] if command is invalid
+        returns the stringh which can be executed.
+        Raises Union[AssertionError, AttributeError] if command is invalid
         """
         if self.config_section_name is None:
             logging.critical("Command type was not set. Unable to check config.")
             raise AttributeError("Command type not set.")
         cfg: Dict[str, Any] = self.__get_config()
         for param in self.sorted_param_list:
-            assert self.generic_getter(param) is not None, f"mandatory parameter '{param}' is None."
-            assert self.__check_if_param_conforms_spec(
-                param_name=param,
-                param_value=self.generic_getter(attr=param),
-                specifications_dict=cfg[param]
-            ) is True, f"Parameter '{param}' does not conform specification. View logs for more details"
+            assert (
+                self.generic_getter(param) is not None
+            ), f"mandatory parameter '{param}' is None."
+            assert (
+                self.__check_if_param_conforms_spec(
+                    param_name=param,
+                    param_value=self.generic_getter(attr=param),
+                    specifications_dict=cfg[param],
+                )
+                is True
+            ), f"Parameter '{param}' does not conform specification. View logs for more details"
         return self.to_str()
 
     def is_valid(self) -> None:
@@ -248,15 +273,18 @@ class GenericCommand(ABC):
 
     def __get_config(self) -> Dict[str, Any]:
         """returns the needed section of the hardware config"""
-        cfg: Dict[str, Any] = GenericCommand.hardware_config[
-            API_CONFIG_SECTION_ID
-        ][self.config_section_name]
+        assert (
+            self.config_section_name and GenericCommand.hardware_config
+        ), "GenericCommand not properly configured."
+        cfg: Dict[str, Any] = GenericCommand.hardware_config[API_CONFIG_SECTION_ID][
+            self.config_section_name
+        ]
         if self.base_command in cfg[API_CONFIG_CUSTOM_COMMANDS_SECTION_ID]:
             return cfg[self.base_command]
         return cfg
 
     @classmethod
-    def read_config(self, config_path: str) -> None:
+    def read_config(cls, config_path: str) -> None:
         """static method to parse config file"""
         logging.info("Using config following file: %s", config_path)
         GenericCommand.hardware_config_file = config_path
@@ -264,20 +292,19 @@ class GenericCommand(ABC):
         logging.debug(
             "Config %s loaded.\nContents:\n%s",
             abspath(config_path),
-            str(GenericCommand.hardware_config)
+            str(GenericCommand.hardware_config),
         )
 
     def __check_if_param_conforms_spec(
-        self,
-        param_name: str,
-        param_value: Any,
-        specifications_dict: Dict[str, Any]
+        self, param_name: str, param_value: Any, specifications_dict: Dict[str, Any]
     ) -> bool:
         """checks if param conforms to the given specification"""
 
         def __string_conforms_spec() -> bool:
             """checks if param conforms to the given specification"""
-            valid_vals: List[Any] = specifications_dict[API_CONFIG_VALID_VALUES_SECTION_ID]
+            valid_vals: List[Any] = specifications_dict[
+                API_CONFIG_VALID_VALUES_SECTION_ID
+            ]
             if param_value not in valid_vals:
                 logging.critical(
                     """
@@ -292,21 +319,23 @@ class GenericCommand(ABC):
                     str(self),
                     param_name,
                     param_value,
-                    valid_vals
+                    valid_vals,
                 )
                 return False
             return True
 
         def __number_conforms_spec() -> bool:
             """checks if param conforms to the given specification"""
-            valid_vals: List[Any] = specifications_dict[API_CONFIG_VALID_VALUES_SECTION_ID]
+            valid_vals: List[Any] = specifications_dict[
+                API_CONFIG_VALID_VALUES_SECTION_ID
+            ]
             if len(valid_vals) < 2:
                 logging.critical(
                     """
     Bounds for parameter '%s' are incomplete ('%s').
     Config seems to be incomplete.""",
                     param_name,
-                    valid_vals
+                    valid_vals,
                 )
                 raise AttributeError("Config malformed. Check logs for more detail")
             if len(valid_vals) > 2:
@@ -317,9 +346,11 @@ class GenericCommand(ABC):
     Config seems to be incomplete.""",
                     param_name,
                     valid_vals,
-                    str(len(valid_vals))
+                    str(len(valid_vals)),
                 )
-                raise NotImplementedError("Config malformed. Check logs for more detail")
+                raise NotImplementedError(
+                    "Config malformed. Check logs for more detail"
+                )
 
             _min: int = min(valid_vals)
             _max: int = max(valid_vals)
@@ -342,8 +373,9 @@ class GenericCommand(ABC):
                 param_name,
                 param_value,
                 str(_min),
-                str(_max)
+                str(_max),
             )
+            return False
 
         specified_param_type: str = specifications_dict[API_CONFIG_PARAM_TYPE_ID]
 
@@ -397,8 +429,8 @@ class GenericCommand(ABC):
                     API_CONFIG_PARAM_TYPE_STRING_ID,
                     API_CONFIG_PARAM_TYPE_INT_ID,
                     API_CONFIG_PARAM_TYPE_FLOAT_ID,
-                    API_CONFIG_PARAM_TYPE_BOOL_ID
-                ]
+                    API_CONFIG_PARAM_TYPE_BOOL_ID,
+                ],
             )
             raise NotImplementedError(
                 f"Specified parameter type '{param_name}' of '{specified_param_type}' is not supported."
@@ -422,6 +454,7 @@ try:
     from . import common as _common
     from . import led as _led
     from . import power as _power
+
     # import tec as _tec  # TODO implement Tec commmands
 except ImportError as e:
     raise e
@@ -432,7 +465,9 @@ class GenericCommandBuilder:
     def __assert_config_status() -> None:
         if not GenericCommand.hardware_config:
             """parse config toml and set dict"""
-            raise AttributeError("No config was loaded. Please configure the GenericCommand first.")
+            raise AttributeError(
+                "No config was loaded. Please configure the GenericCommand first."
+            )
 
     @staticmethod
     def info() -> GenericCommand:
@@ -463,7 +498,7 @@ class GenericCommandBuilder:
     def game_mode(enter_gamemode: bool) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
         cmd: GenericCommand = _common.GameMode()
-        cmd.set_enter_gamemode = enter_gamemode
+        cmd.enter_gamemode = enter_gamemode
         return cmd
 
     @staticmethod
@@ -473,10 +508,7 @@ class GenericCommandBuilder:
         return cmd
 
     @staticmethod
-    def led_config(
-        bus: int,
-        addr: int
-    ) -> GenericCommand:
+    def led_config(bus: int, addr: int) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedConfig()
         cmd.set_bus(bus)
@@ -484,10 +516,7 @@ class GenericCommandBuilder:
         return cmd
 
     @staticmethod
-    def led_pwm(
-        channel: int,
-        duty: int
-    ) -> GenericCommand:
+    def led_pwm(channel: int, duty: int) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedPwm()
         cmd.set_channel(channel)
@@ -510,12 +539,7 @@ class GenericCommandBuilder:
         return cmd
 
     @staticmethod
-    def led_driver_pwm(
-        bus: int,
-        addr: str,
-        ch: str,
-        value: int
-    ) -> GenericCommand:
+    def led_driver_pwm(bus: int, addr: str, ch: str, value: int) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDriverPwm()
         cmd.set_bus(bus)
@@ -525,12 +549,7 @@ class GenericCommandBuilder:
         return cmd
 
     @staticmethod
-    def led_driver_dac(
-        bus: int,
-        addr: str,
-        ch: str,
-        value: Any
-    ) -> GenericCommand:
+    def led_driver_dac(bus: int, addr: str, ch: str, value: Any) -> GenericCommand:
         GenericCommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDriverDac()
         cmd.set_bus(bus)
@@ -563,15 +582,7 @@ class GenericCommandBuilder:
 
 
 def serialize_generic_command_program(
-    cmds: Union[
-        GenericCommand,
-        List[
-            Union[
-                GenericCommand,
-                List[GenericCommand]
-            ]
-        ]
-    ]
+    cmds: Union[GenericCommand, List[Union[GenericCommand, List[GenericCommand]]]]
 ) -> ET.ElementTree:
     def __serialize(_cmds) -> ET.Element:
         if isinstance(_cmds, GenericCommand):
@@ -600,25 +611,22 @@ def serialize_generic_command_program(
             root_element.append(__serialize(cmd))
         return ET.ElementTree(root_element)
 
-    raise AssertionError(f"Element not GenericCommand or List[GenericCommand], but'{type(cmds)}'.")
+    raise AssertionError(
+        f"Element not GenericCommand or List[GenericCommand], but'{type(cmds)}'."
+    )
 
 
 def deserialize_generic_command_program(
     xml_root: Union[ET.ElementTree, str]
-) -> Union[
-    GenericCommand,
-    List[GenericCommand]
-]:
+) -> Union[GenericCommand, List[GenericCommand]]:
     """
-        this methods takes xml serialized GenericCommands as input and returns a recursive list of
-        GenericCommands.
-        All recursively contained lists of GenericCommands are sets of Commands which are to
-        be directly executed on after the other in the order of the list.
+    this methods takes xml serialized GenericCommands as input and returns a recursive list of
+    GenericCommands.
+    All recursively contained lists of GenericCommands are sets of Commands which are to
+    be directly executed on after the other in the order of the list.
     """
-    def __deserialize(_xml_element) -> Union[
-        GenericCommand,
-        List[GenericCommand]
-    ]:
+
+    def __deserialize(_xml_element) -> Union[GenericCommand, List[GenericCommand]]:
         program: List[Any] = []
         if _xml_element.tag == "LedCommandPlaylist":
             for child in _xml_element:
@@ -631,8 +639,7 @@ def deserialize_generic_command_program(
             class_name: str = _xml_element.get("type")
             delay_seconds: float = float(_xml_element.get("delayInSeconds"))
             cmd: GenericCommand = getattr(
-                importlib.import_module(module_name),
-                class_name
+                importlib.import_module(module_name), class_name
             )()
             cmd.delay_seconds = delay_seconds
             for param in _xml_element:
@@ -640,8 +647,7 @@ def deserialize_generic_command_program(
                 param_type: str = param.get("type")
                 if not param.text or param.text == "None":
                     logging.critical(
-                        "Parameter '%s' was serialized without a value.",
-                        param.tag
+                        "Parameter '%s' was serialized without a value.", param.tag
                     )
                 if param_type == "string":
                     cmd.__setattr__(param_name, str(param.text))
@@ -664,6 +670,4 @@ def deserialize_generic_command_program(
         return __deserialize(xml_root.getroot())
     elif isinstance(xml_root, ET.Element):
         return __deserialize(xml_root)
-    return __deserialize(
-        ET.parse(xml_root).getroot()
-    )
+    return __deserialize(ET.parse(xml_root).getroot())

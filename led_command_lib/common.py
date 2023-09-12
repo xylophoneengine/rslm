@@ -3,7 +3,7 @@
 """
 # from abc import abstractmethod
 from time import sleep
-from typing import List
+from typing import List, Optional
 from led_command_lib import GenericCommand
 import logging
 import re
@@ -18,7 +18,7 @@ class BaseCommonCommand(GenericCommand):
         self,
         base_command: str,
         ordered_param_name_list: List[str] = ...,
-        needs_gamemode: bool = False
+        needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
         self.config_section_name = CONFIG_SECTION_ID
@@ -26,27 +26,28 @@ class BaseCommonCommand(GenericCommand):
 
 class Info(BaseCommonCommand):
     """
-        python wrapper for the 'info' command
-        'info' command returns the software revision
-        Software revision information is structured as a dictionary with following structure:
-        ```
-        {
-            "msg": str,  # the complete device answer
-            "major": str,  # extracted major software revision number
-            "minor": str,  # extracted minor software revision number
-            "patch": str,  # extracted patch software revision number
-            "sim": bool  # boolean flag if the software is of the simulation variety
-        }
-        ```
+    python wrapper for the 'info' command
+    'info' command returns the software revision
+    Software revision information is structured as a dictionary with following structure:
+    ```
+    {
+        "msg": str,  # the complete device answer
+        "major": str,  # extracted major software revision number
+        "minor": str,  # extracted minor software revision number
+        "patch": str,  # extracted patch software revision number
+        "sim": bool  # boolean flag if the software is of the simulation variety
+    }
+    ```
     """
+
     def __init__(self):
-        super().__init__('info', [])
+        super().__init__("info", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
         match = re.search(
             r"(?P<major>\d+)(?:\.(?P<minor>\d+))(?:\.(?P<patch>\d+))(?:(?P<simu>-simulation))?",
             # "Software version: <major>.<minor>.<patch>[-simulation]""
-            msg
+            msg,
         )
         assert match, "Unable to parse message from serial device."
         major: str = match.group("major")
@@ -69,11 +70,12 @@ class Info(BaseCommonCommand):
 
 class Restart(BaseCommonCommand):
     """
-        python wrapper for the 'restart' command
-        'restart' resets and reboots HW. All HW-outputs are switched off.
+    python wrapper for the 'restart' command
+    'restart' resets and reboots HW. All HW-outputs are switched off.
     """
+
     def __init__(self):
-        super().__init__('restart', [])
+        super().__init__("restart", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
         sleep(2)
@@ -86,8 +88,9 @@ class Stop(BaseCommonCommand):
     python wrapper for the 'stop' command
     'stop' turns all VLED-voltages off and deactivates all LED-drivers
     """
+
     def __init__(self):
-        super().__init__('stop', [])
+        super().__init__("stop", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert "ok" in msg, "Stop command was not acknowledged by the serial device."
@@ -101,46 +104,47 @@ class StatusLed(BaseCommonCommand):
     'statusled test' turns all LEDs on for 2 seconds.
     Afterwards previous LED-state is recovered
     """
+
     def __init__(self):
-        super().__init__('statusled test', [])
+        super().__init__("statusled test", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
-        assert "ok" in msg, "Status-LED test command was not acknowledged by the serial device."
+        assert (
+            "ok" in msg
+        ), "Status-LED test command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
 
 
 class GameModeStatus(BaseCommonCommand):
     """
-        python wrapper for the 'gamemode' status command.
-        returns if device access is currently privileged.
+    python wrapper for the 'gamemode' status command.
+    returns if device access is currently privileged.
 
-        hw answer is stored in a dict as follows:
-        ```
-        {
-            "msg": str,  # the complete device answer
-            "status": bool  # True -> gamemode on; False -> gamemode off
-        }
-        ```
+    hw answer is stored in a dict as follows:
+    ```
+    {
+        "msg": str,  # the complete device answer
+        "status": bool  # True -> gamemode on; False -> gamemode off
+    }
+    ```
     """
+
     def __init__(self):
-        super().__init__(
-            base_command="gamemode",
-            ordered_param_name_list=[]
-        )
+        super().__init__(base_command="gamemode", ordered_param_name_list=[])
 
     def _parse_cmd_result(self, msg: str) -> None:
         match = re.search(
             r"current gamemode: (?P<status>\d+)",
             # "current gamemode: <number>"
-            msg
+            msg,
         )
         assert match, "Unable to parse message from serial device."
         status: str = match.group("status")
         assert status, "Unable to determine if gamemode is active"
-        status: bool = bool(int(status))  # 0->off; not 0 -> on
+        status_bool: bool = bool(int(status))  # 0->off; not 0 -> on
         self._hw_return_val = "ok"
-        self._hw_return_val_dict = {"msg": msg, "status": status}
+        self._hw_return_val_dict = {"msg": msg, "status": status_bool}
 
 
 class GameMode(BaseCommonCommand):
@@ -149,18 +153,19 @@ class GameMode(BaseCommonCommand):
     'gamemode 0' exit privileged mode
     'gamemode 1' enter privileged mode
     """
-    def __init__(
-        self
-    ):
-        super().__init__('gamemode', ['enter_gamemode'])
-        self.enter_gamemode: bool = None
+
+    def __init__(self):
+        super().__init__("gamemode", ["enter_gamemode"])
+        self.enter_gamemode: Optional[bool] = None
 
     def to_str(self):
         """Overrides GenericCommand.to_str()
-            creates string representation of this command"""
+        creates string representation of this command"""
         return f"gamemode {'1' if self.enter_gamemode else '0'}"
 
     def _parse_cmd_result(self, msg: str) -> None:
-        assert "ok" in msg, "Gamemmode command was not acknowledged by the serial device."
+        assert (
+            "ok" in msg
+        ), "Gamemmode command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}

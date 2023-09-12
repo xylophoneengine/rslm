@@ -153,7 +153,7 @@ api_version = "0.01" # API revision
 
         [API.FAKE.string]
         type = "string"
-        valid_values = ["a", "b", "c"]
+        # valid_values = ["a", "b", "c"]
 
         [API.FAKE.integer]
         type = "integer"
@@ -165,7 +165,6 @@ api_version = "0.01" # API revision
 
         [API.FAKE.bool_val]
         type = "bool"
-        valid_values = ["a", "b", "c"]
 
         [API.FAKE."fake custom_command"]
             [API.FAKE."fake custom_command".string]
