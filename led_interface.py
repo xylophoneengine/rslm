@@ -1,23 +1,39 @@
+from abc import ABC, abstractmethod
 import logging
 import random
 import threading
 from queue import Queue, Empty
 from time import sleep
 from typing import Any, Dict, List, Optional, Callable, Union
-
 from led_command_lib import GenericCommand, GenericCommandBuilder
 import serial
 import tomllib_python311
 
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
+LOGGER = logging.getLogger(__name__)
+LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
+LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
 # this constant is the section name in which the hardware configuration is stored
 # take a look at the default toml file for more information
 HARDWARE_CONFIG_SECTION: str = "HARDWARE_INFO"
 
 
-class HWInterface:
+class BaseHardwareSimulatorClass(ABC):
+    @abstractmethod
+    def close_port(self):
+        ...
+
+    @abstractmethod
+    def execute(
+        self,
+        cmd_str: Union[str, List[str]],
+    ) -> Optional[Union[str, List[Optional[str]]]]:
+        ...
+
+
+class HWInterface(BaseHardwareSimulatorClass):
     """
     This class is a serial wrapper based on the PySerial library.
     It is used in the project to send commands to the hardware and
@@ -55,7 +71,7 @@ class HWInterface:
         # engineering sample had a buffer size of 8
         self.max_serial_buffer_size: int = config_dict["max_serial_buffer_size"]
         # close port. port is re-opened when used
-        self.port.close()
+        # self.port.close()
 
     def execute(
         self,
@@ -84,7 +100,7 @@ class HWInterface:
                 ), f"Message was {_actual_l} bytes long, but {_l} were written."
                 cmd_echo += self.port.read(_actual_l).decode(self.encoding)
             if cmd != cmd_echo:
-                logging.critical(
+                LOGGER.critical(
                     """
         Unknown error. Sent message and message confirmation are not identical.
         Sent Message: %s
@@ -107,8 +123,8 @@ class HWInterface:
 
         try:
             if not self.port.is_open:
-                logging.error(
-                    "Serial port was closed. Re-opening and flushing buffers. Est. dur.: 0.5s."
+                LOGGER.error(
+                    "Serial port was closed. Re-opening and flushing buffers. Est. dur.: 1s."
                 )
                 self.port.open()
                 # force buffer clear
@@ -118,6 +134,7 @@ class HWInterface:
                 sleep(0.5)
                 self.port.reset_input_buffer()
                 self.port.reset_output_buffer()
+                sleep(0.5)
                 # raise serial.SerialTimeoutException('Write timeout')  # for test purposes
 
             assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
@@ -130,18 +147,18 @@ class HWInterface:
             raise AssertionError("Expected str or List[str]")
 
         except serial.SerialTimeoutException as ser_timeout:
-            logging.critical("Serial Timeout. Consider re-connecting serial device.")
-            logging.exception(ser_timeout)
+            LOGGER.critical("Serial Timeout. Consider re-connecting serial device.")
+            LOGGER.exception(ser_timeout)
             self.port.close()
         except serial.SerialException as ser_except:
-            logging.critical(
+            LOGGER.critical(
                 "Serial Error. This should not happen. Please research reason."
             )
-            logging.exception(ser_except)
+            LOGGER.exception(ser_except)
             self.port.close()
         except Exception as _e:
-            logging.critical("Unexpected exception.")
-            logging.exception(_e)
+            LOGGER.critical("Unexpected exception.")
+            LOGGER.exception(_e)
             raise _e
 
     def close_port(self) -> None:
@@ -151,14 +168,15 @@ class HWInterface:
 
 def hw_response_simulator(hw: HWInterface, cmd_str: GenericCommand) -> None:
     try:
-        sleep(0.1 * random.randint(1, 10))  # simulate delay
-        logging.info(
-            """
+        # sleep(0.1 * random.randint(1, 10))  # simulate delay
+        if LOGGER_INFO_ENABLED:
+            LOGGER.info(
+                """
     finished processing %s.
-    now waiting for 1 seconds to simulate things going sloow""",
-            cmd_str.uuid,
-        )
-        sleep(1)
+    now waiting for 200/115200 seconds to simulate receival of 200 symbols with 115200 Baude""",
+                cmd_str.uuid,
+            )
+        sleep(200 / 115200)
         if cmd_str.timed_out.is_set():
             return  # cmd_str
         _: str = cmd_str.get_executable_string()
@@ -195,10 +213,11 @@ def execute_command(
                     return True
                 return False
             except KeyboardInterrupt as _k:
-                logging.info("Encountered KeyboardInterrupt.")
+                if LOGGER_INFO_ENABLED:
+                    LOGGER.info("Encountered KeyboardInterrupt.")
                 raise _k
             except Exception as e:
-                logging.exception("Encountered unexpected Exception.")
+                LOGGER.exception("Encountered unexpected Exception.")
                 if retry_num < retries - 1:
                     continue
                 raise e
@@ -225,17 +244,19 @@ def execute_command(
 class CmdExecutor:
     def __init__(
         self,
-        hw_interface: Optional[HWInterface] = None,
+        hw_interface: Optional[BaseHardwareSimulatorClass] = None,
         hw_response_callable: Optional[Callable] = None,
         daemon_mode: bool = False,
         config_file: str = "./hw_config.toml",
     ):
         GenericCommand.read_config(config_path=config_file)
-        self.hw: HWInterface = (
+        self.hw: BaseHardwareSimulatorClass = (
             hw_interface
             if hw_interface
             else HWInterface(
-                tomllib_python311.load(open(config_file, "rb"))[HARDWARE_CONFIG_SECTION]
+                tomllib_python311.load(open(config_file, "rb"))[  # type: ignore
+                    HARDWARE_CONFIG_SECTION
+                ]
             )
         )
         self.hw_response_callable: Callable = (
@@ -249,7 +270,8 @@ class CmdExecutor:
         self.is_deamon: bool = daemon_mode
 
     def process_generic_command(self, cmd: GenericCommand) -> None:
-        logging.debug("Now processing command %s: '%s'", cmd.uuid, str(cmd))
+        if LOGGER_DEBUG_ENABLED:
+            LOGGER.debug("Now processing command %s: '%s'", cmd.uuid, str(cmd))
         try:
             self.hw_response_callable(self.hw, cmd)
         except KeyboardInterrupt as _k:
@@ -295,13 +317,13 @@ class CmdExecutor:
                     pass
             self.processing_done.set()
         except KeyboardInterrupt as _k:
-            logging.error("Encountered KeyboardInterrupt. Now shutting down.")
+            LOGGER.error("Encountered KeyboardInterrupt. Now shutting down.")
             self.running = False
             self.processing_done.set()
             self.stop_processing_thread()
             raise _k
         except Exception as _e:
-            logging.exception("Encountered unexpected Exception. Now shutting down.")
+            LOGGER.exception("Encountered unexpected Exception. Now shutting down.")
             self.running = False
             self.processing_done.set()
             self.stop_processing_thread()
@@ -314,10 +336,10 @@ class CmdExecutor:
             self.thread.setDaemon(self.is_deamon)
             self.thread.start()
         except KeyboardInterrupt as _k:
-            logging.error("Encountered KeyboardInterrupt. Now shutting down.")
+            LOGGER.error("Encountered KeyboardInterrupt. Now shutting down.")
             raise _k
         except Exception as _e:
-            logging.exception("Encountered unexpected Exception. Now shutting down.")
+            LOGGER.exception("Encountered unexpected Exception. Now shutting down.")
             self.stop_processing_thread()
             raise _e
 
@@ -325,12 +347,14 @@ class CmdExecutor:
         """
         waits for thread to join and cleans up.
         """
-        logging.debug("Killing CommandExecutor in 2 seconds")
+        if LOGGER_DEBUG_ENABLED:
+            LOGGER.debug("Killing CommandExecutor in 2 seconds")
         sleep(2)
         self.hw.close_port()
         if self.is_deamon or self.running is False:
             return
-        logging.debug("Now killing CommandExecutor")
+        if LOGGER_DEBUG_ENABLED:
+            LOGGER.debug("Now killing CommandExecutor")
         try:
             self.running = False
             # wait for last cmd to finish processing
@@ -341,8 +365,9 @@ class CmdExecutor:
             # flush input queue
             self.input_queue = Queue()
         except KeyboardInterrupt as _k:
-            logging.info("Encountered KeyboardInterrupt during shutdown.")
-            logging.info("Proceeding to shutdown safely.")
+            if LOGGER_INFO_ENABLED:
+                LOGGER.info("Encountered KeyboardInterrupt during shutdown.")
+                LOGGER.info("Proceeding to shutdown safely.")
             self.running = False
             self.processing_done.set()
             if self.thread:
@@ -351,7 +376,7 @@ class CmdExecutor:
             self.input_queue = Queue()
             raise _k
         except Exception as _e:
-            logging.exception("Encountered unexpected Exception.")
+            LOGGER.exception("Encountered unexpected Exception.")
             raise _e
 
 
@@ -360,20 +385,21 @@ def __command_execution_thread(
 ) -> None:
     def __single(cmd: GenericCommand):
         with cmd.lock:
-            timeout_occured: bool = not cmd.lock.wait(timeout=5)
+            timeout_occured: bool = not cmd.lock.wait(timeout=1)
         if not timeout_occured:
-            logging.debug(
-                """
+            if LOGGER_INFO_ENABLED:
+                LOGGER.debug(
+                    """
     Command execution successful.
     ID: %s
     Command: '%s'
     Result: '%s'""",
-                cmd.uuid,
-                str(cmd),
-                cmd.get_cmd_result_as_str(),
-            )
+                    cmd.uuid,
+                    str(cmd),
+                    cmd.get_cmd_result_as_str(),
+                )
         else:
-            logging.error(
+            LOGGER.error(
                 """
     Command execution timed out.
     ID: %s
@@ -403,10 +429,11 @@ def __command_execution_thread(
         processor.input_queue.put(cmd)
         __multiple(cmd)
     except KeyboardInterrupt as _k:
-        logging.info("Encountered KeyboardInterrupt during shutdown.")
+        if LOGGER_INFO_ENABLED:
+            LOGGER.info("Encountered KeyboardInterrupt during shutdown.")
         raise _k
     except Exception as e:
-        logging.exception("Encountered unexpected Exception.")
+        LOGGER.exception("Encountered unexpected Exception.")
         raise e
 
 
@@ -419,6 +446,10 @@ def create_command_execution_thread(
 
 
 class LedControl:
+    """
+    TODO: keep updated and add new commands. Document too
+    """
+
     def __init__(self, cmd_executor: CmdExecutor):
         self.executor: CmdExecutor = cmd_executor
 
@@ -442,11 +473,11 @@ class LedControl:
         try:
             __multiple(cmd)
         except (AssertionError, AttributeError) as e:
-            logging.exception("LedConfig command not configured correctly")
-            logging.critical(e)
+            LOGGER.exception("LedConfig command not configured correctly")
+            LOGGER.critical(e)
             raise e
         except Exception as e:
-            logging.exception("Encountered unexpected exception.")
+            LOGGER.exception("Encountered unexpected exception.")
             raise e
         else:
             _t: threading.Thread = create_command_execution_thread(
@@ -460,7 +491,7 @@ class LedControl:
         try:
             assert self.game_mode(enter_gamemode=True) is not None
         except AssertionError:
-            logging.critical("Unable to get elevated privileges.")
+            LOGGER.critical("Unable to get elevated privileges.")
             return None
         return_val: Union[GenericCommand, List[GenericCommand]] = self.__execute_cmd(
             cmd
@@ -469,7 +500,7 @@ class LedControl:
         try:
             assert self.game_mode(enter_gamemode=False) is not None
         except AssertionError:
-            logging.critical("Unable to release elevated privileges.")
+            LOGGER.critical("Unable to release elevated privileges.")
         return return_val
 
     def __execute_single_cmd(
@@ -488,11 +519,11 @@ class LedControl:
     ) -> Union[GenericCommand, List[GenericCommand]]:
         return self.__execute_cmd(cmds)
 
-    def led_version(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_version()
+    def led_version(self, bus: int, addr: str) -> Optional[GenericCommand]:
+        cmd: GenericCommand = GenericCommandBuilder.led_version(bus=bus, addr=addr)
         return self.__execute_single_cmd(cmd)
 
-    def led_config(self, bus: int, addr: int) -> Optional[GenericCommand]:
+    def led_config(self, bus: int, addr: str) -> Optional[GenericCommand]:
         cmd: GenericCommand = GenericCommandBuilder.led_config(bus=bus, addr=addr)
         return self.__execute_single_cmd(cmd)
 

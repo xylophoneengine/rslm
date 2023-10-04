@@ -6,7 +6,9 @@ import time
 # import threading
 from time import sleep
 import streamlit as st
-from typing import List, Union
+from typing import List, Optional, Union
+
+from led_interface import BaseHardwareSimulatorClass
 
 
 sys.path.append(os.getcwd())
@@ -38,8 +40,15 @@ SIMCLASS_A = FakeCommand
 SIMCLASS_A_params = 12
 
 
-class SimulatedHardware:
-    ...
+class SimulatedHardware(BaseHardwareSimulatorClass):
+    def close_port(self):
+        ...
+
+    def execute(
+        self,
+        cmd_str: Union[str, List[str]],
+    ) -> Optional[Union[str, List[Optional[str]]]]:
+        ...
 
 
 def get_processor() -> CmdExecutor:

@@ -66,6 +66,7 @@ class Info(BaseCommonCommand):
             "patch": patch,
             "sim": sim,
         }
+        self.execution_successful_flag.set()
 
 
 class Restart(BaseCommonCommand):
@@ -81,6 +82,7 @@ class Restart(BaseCommonCommand):
         sleep(2)
         self._hw_return_val = None
         self._hw_return_val_dict = None
+        self.execution_successful_flag.set()
 
 
 class Stop(BaseCommonCommand):
@@ -96,6 +98,7 @@ class Stop(BaseCommonCommand):
         assert "ok" in msg, "Stop command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
+        self.execution_successful_flag.set()
 
 
 class StatusLed(BaseCommonCommand):
@@ -114,6 +117,7 @@ class StatusLed(BaseCommonCommand):
         ), "Status-LED test command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
+        self.execution_successful_flag.set()
 
 
 class GameModeStatus(BaseCommonCommand):
@@ -145,6 +149,7 @@ class GameModeStatus(BaseCommonCommand):
         status_bool: bool = bool(int(status))  # 0->off; not 0 -> on
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": msg, "status": status_bool}
+        self.execution_successful_flag.set()
 
 
 class GameMode(BaseCommonCommand):
@@ -169,3 +174,50 @@ class GameMode(BaseCommonCommand):
         ), "Gamemmode command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
+        self.execution_successful_flag.set()
+
+
+class Memory(BaseCommonCommand):
+    """
+    This class wraps the 'memory' command, which returns the current memory usage of the board.
+
+    The returned information is structured in a dict:
+
+    ```
+    {
+        "total heap": int,  # total heap in bytes
+        "free heap": int,  # total free heap in bytes
+        "lowest free heap": int  # lowest free heap in bytes
+    }
+    ```
+    """
+
+    def __init__(self):
+        super().__init__("memory", [])
+
+    def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        self._hw_return_val = msg
+
+        match: Optional[re.Match] = re.search(
+            pattern=r"Total heap space:\s+(?P<total>\d+)\s+Free heap space:\s+(?P<free>\d+)\s+Lowest free heap space:\s+(?P<lowest>\d+)",
+            string=msg,
+        )
+        assert match
+
+        total_heap: str = match.group("total")
+        assert total_heap, "Unable to parse total heap size"
+
+        free_heap: str = match.group("free")
+        assert free_heap, "Unable to parse free heap size"
+
+        lowest_heap: str = match.group("lowest")
+        assert lowest_heap, "Unable to parse lowest free heap size"
+
+        self._hw_return_val_dict = {
+            "total heap": total_heap,
+            "free heap": free_heap,
+            "lowest free heap": lowest_heap,
+            "msg": msg,
+        }
+        self.execution_successful_flag.set()

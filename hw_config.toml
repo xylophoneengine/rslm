@@ -57,28 +57,26 @@
 #     '''
 
 
-
-
 [HARDWARE_INFO]
-# This sections contains hardware descriptions
-# Please DO NOT EDIT if you do not know what you are doing
-port = "/dev/ttyACM0" # the USB port which is connected with the device
-baudrate = 115200 # integer baudrate of the serial device
-bytesize = 8 # byte size of messages
-parity = "N" # 'N', 'E', 'O', 'M', or, 'S'
-stopbits = 1 # 1, 1.5, or, 2
-read_timeout = 1.0 # max time to wait on read operations in seconds
-write_timeout = 1.0 # max time to wait on write operations in seconds
-max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
-line_terminator = "\r\n" # character used to encode a new line
-message_terminator = "# " # characters used to encode the end of mesdsages sent by serial device
-encoding = "utf-8"
+    # This sections contains hardware descriptions
+    # Please DO NOT EDIT if you do not know what you are doing
+    port = "COM3"              # "/dev/ttyACM0"      # the USB port which is connected with the device
+    baudrate = 115200          # integer baudrate of the serial device
+    bytesize = 8               # byte size of messages
+    parity = "N"               # 'N', 'E', 'O', 'M', or, 'S'
+    stopbits = 1               # 1, 1.5, or, 2
+    read_timeout = 0.1         # max time to wait on read operations in seconds
+    write_timeout = 0.1        # max time to wait on write operations in seconds
+    max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
+    line_terminator = "\r\n"   # character used to encode a new line
+    message_terminator = "# "  # characters used to encode the end of mesdsages sent by serial device
+    encoding = "utf-8"
 
 [API]
-# This section contains configuration flags for the API
-# Please do not touch if you do not know what you are doing.
-# For a description of each flag please read the API documentation.
-api_version = "0.01" # API revision
+    # This section contains configuration flags for the API
+    # Please do not touch if you do not know what you are doing.
+    # For a description of each flag please read the API documentation.
+    api_version = "0.01" # API revision
 
 
 # all flags need to be fully described as follows:
@@ -98,79 +96,102 @@ api_version = "0.01" # API revision
 #             vaild_values = [0, 100]
 #
     [API.COMMON]
-    custom_commands = []
+        custom_commands = []
+
         [API.COMMON.enter_gamemode]
-        type = "bool"
+            type = "bool"
 
     [API.LED]
-    custom_commands = []
+        custom_commands = []
+
         [API.LED.board]
-        # describes the connector label of a connected LED
-        # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
-        type = "int"
-        valid_values = [1, 4]
+            # describes the connector label of a connected LED
+            # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
+            type = "int"
+            valid_values = [1, 4]
 
         [API.LED.bus]
-        # enumerates the used I2C channels
-        # {1 --> board J3/J4, 2 --> board J5/J6}
-        type = "int"
-        vaild_values = [1, 2]
+            type = "int"
+            vaild_values = [1, 2]
 
         [API.LED.addr]
-        # the I2C address to communicate with
-        type = "string"
+            # the I2C address to communicate with
+            type = "string"
 
         [API.LED.channel]
-        # the id of a LED channel to address
-        type = "int"
-        valid_values = [1, 54]
+            # the id of a LED channel to address
+            type = "int"
+            valid_values = [1, 54]
 
         [API.LED.duty]
-        # pwm duty cycle to use
-        type = "int"
-        valid_values = [0, 1000]
+            # pwm duty cycle to use
+            type = "int"
+            valid_values = [0, 1000]
+
+        [API.LED.freq]
+            # pwm duty cycle to use
+            type = "int"
+            valid_values = [100, 20000]
 
         [API.LED.ch]
-        # LED channel as known by LED driver
-        type = "string"
-        valid_values = ["ch0", "ch1"]
+            # LED channel as known by LED driver
+            type = "string"
+            valid_values = ["ch0", "ch1"]
 
         [API.LED.current]
-        # current in mA to be used by LED drivers
-        type = "int"
-        valid_values = [0, 1000]
+            # current in mA to be used by LED drivers
+            type = "int"
+            valid_values = [0, 1000]
 
     [API.POWER]
-    custom_commands = []
+        custom_commands = []
+
+        [API.POWER.switch]
+            type = "int"
+            valid_values = [1, 3]
+
+        [API.POWER.board]
+            # describes the connector label of a connected LED
+            # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
+            type = "int"
+            valid_values = [1, 4]
+
+        [API.POWER.ch]
+            # LED channel as known by LED driver
+            type = "string"
+            valid_values = ["1", "2"]
+
+        [API.POWER.temp]
+            type = "int"
 
     [API.TEC]
-    custom_commands = []
+        custom_commands = []
 
     [API.FAKE]
-    # a library with fake commands for testing purposes
-    # TODO: remove section once deployed
-    custom_commands = ["fake custom_command"]
+        # a library with fake commands for testing purposes
+        # TODO: remove section once deployed
+        custom_commands = ["fake custom_command"]
 
         [API.FAKE.string]
-        type = "string"
-        # valid_values = ["a", "b", "c"]
+            type = "string"
+            # valid_values = ["a", "b", "c"]
 
         [API.FAKE.integer]
-        type = "integer"
-        valid_values = [0, 100]
+            type = "integer"
+            valid_values = [0, 100]
 
         [API.FAKE.float_val]
-        type = "float"
-        valid_values = [0.0, 100.0]
+            type = "float"
+            valid_values = [0.0, 100.0]
 
         [API.FAKE.bool_val]
-        type = "bool"
+            type = "bool"
 
         [API.FAKE."fake custom_command"]
             [API.FAKE."fake custom_command".string]
-            type = "string"
-            valid_values = ["d", "e", "f", "g"]
+                type = "string"
+                valid_values = ["d", "e", "f", "g"]
 
             [API.FAKE."fake custom_command".integer]
-            type = "integer"
-            valid_values = [100, 1023]
+                type = "integer"
+                valid_values = [100, 1023]
