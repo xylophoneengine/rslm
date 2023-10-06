@@ -4,7 +4,7 @@
 import logging
 import re
 from typing import Any, List, Optional
-from led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
@@ -15,7 +15,7 @@ class BasePowerCommand(GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = ...,
+        ordered_param_name_list: List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)

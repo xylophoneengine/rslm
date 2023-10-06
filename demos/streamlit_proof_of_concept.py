@@ -2,32 +2,21 @@ import os
 import sys
 import logging
 import time
-
-# import threading
 from time import sleep
 import streamlit as st
 from typing import List, Optional, Union
-
-from led_interface import BaseHardwareSimulatorClass
-
+from streamlit_server_state import (
+    server_state,
+    force_rerun_bound_sessions,
+    server_state_lock,
+)
 
 sys.path.append(os.getcwd())
 try:
-    from led_command_lib import GenericCommand, GenericCommandBuilder
-
-    # from led_command_lib.common import Info
-    from led_command_lib.fake_test_lib import FakeCommand
-    from led_interface import (
-        CmdExecutor,
-        LedControl,
-        hw_response_simulator,
-        # create_command_execution_thread
-    )
-    from streamlit_server_state import (
-        server_state,
-        force_rerun_bound_sessions,
-        server_state_lock,
-    )
+    from led_interface import BaseHardwareSimulatorClass
+    from led_interface.led_command_lib import GenericCommand, GenericCommandBuilder
+    from led_interface.led_command_lib.fake_test_lib import FakeCommand
+    from led_interface import CmdExecutor, LedControl, hw_response_simulator
 except ImportError:
     sys.exit(-1)
 
@@ -35,7 +24,7 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 logging.basicConfig(level=logging.DEBUG)
 
 
-SIMULATE_ONLY: bool = False
+SIMULATE_ONLY: bool = True
 SIMCLASS_A = FakeCommand
 SIMCLASS_A_params = 12
 
@@ -93,31 +82,6 @@ def stop_processor() -> None:
                 p.stop_processing_thread()
                 sleep(0.5)
             force_rerun_bound_sessions("background_thread")
-
-
-# def main_streamlit():
-#     # st.text(str(list(server_state)))
-#     st.title('Proof Of Concept')
-#     if get_processor().running:
-#         if st.button("Stop"):
-#             stop_processor()
-#         if st.button("Submit task"):
-#             # cmd: GenericCommand = FakeCustomCommand()
-#             # cmd.set_string("d")
-#             # cmd.set_integer(1000)
-#             cmd: GenericCommand = Info()
-#             with st.spinner('Executing Command'):
-#                 _t: threading.Thread = create_command_execution_thread(
-#                     processor=get_processor(),
-#                     cmd=cmd
-#                 )
-#                 _t.start()
-#                 _t.join()
-#                 st.write(cmd.get_cmd_result_as_dict())
-#                 st.write(cmd.get_cmd_result_as_str())
-#     else:
-#         if st.button("Start"):
-#             start_processor()
 
 
 def print_cmd_result(
@@ -224,4 +188,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(-1)

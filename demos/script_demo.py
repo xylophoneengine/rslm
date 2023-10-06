@@ -11,10 +11,11 @@ logging.basicConfig(level=logging.INFO)
 sys.path.append(os.getcwd())
 try:
     from led_interface import hw_response_simulator
-    from led_command_lib import GenericCommand, GenericCommandBuilder
+    from led_interface.led_command_lib import GenericCommand, GenericCommandBuilder
     from led_interface import CmdExecutor, LedControl, BaseHardwareSimulatorClass
-    from led_command_lib.fake_test_lib import FakeCommand
+    from led_interface.led_command_lib.fake_test_lib import FakeCommand
 except ImportError:
+    print("import error")
     sys.exit(-1)
 
 SIMULATE_ONLY: bool = not True

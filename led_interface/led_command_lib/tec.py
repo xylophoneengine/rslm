@@ -3,7 +3,7 @@
 """
 import re
 from typing import List, Optional, Union, Dict
-from led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand
 import logging
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -15,7 +15,7 @@ class BaseTecCommand(GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = ...,
+        ordered_param_name_list: List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)

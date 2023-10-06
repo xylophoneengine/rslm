@@ -4,7 +4,7 @@
 # from abc import abstractmethod
 from time import sleep
 from typing import List, Optional
-from led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand
 import logging
 import re
 
@@ -17,7 +17,7 @@ class BaseCommonCommand(GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = ...,
+        ordered_param_name_list: List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
