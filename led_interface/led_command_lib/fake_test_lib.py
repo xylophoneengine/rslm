@@ -1,9 +1,10 @@
 """
     fake commands for testing purposes are defined here
 """
-from typing import List, Optional
-from led_interface.led_command_lib import GenericCommand
 import logging
+from typing import List, Optional
+
+from led_interface.led_command_lib import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 

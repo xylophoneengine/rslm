@@ -1,10 +1,11 @@
 """
     functional tec command classes are defined here
 """
-import re
-from typing import List, Optional, Union, Dict
-from led_interface.led_command_lib import GenericCommand
 import logging
+import re
+from typing import Dict, List, Optional, Union
+
+from led_interface.led_command_lib import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 

@@ -1,6 +1,6 @@
+import logging
 import os
 import sys
-import logging
 import time
 from typing import List, Optional, Union
 
@@ -10,13 +10,17 @@ logging.basicConfig(level=logging.INFO)
 
 sys.path.append(os.getcwd())
 try:
-    from led_interface import hw_response_simulator
-    from led_interface.led_command_lib import GenericCommand, GenericCommandBuilder
-    from led_interface import CmdExecutor, LedControl, BaseHardwareSimulatorClass
+    from led_interface import (
+        BaseHardwareSimulatorClass,
+        CmdExecutor,
+        LedControl,
+        hw_response_simulator,
+    )
+    from led_interface.led_command_lib import CommandBuilder, GenericCommand
     from led_interface.led_command_lib.fake_test_lib import FakeCommand
-except ImportError:
+except ImportError as ie:
     print("import error")
-    sys.exit(-1)
+    raise ie
 
 SIMULATE_ONLY: bool = not True
 SIMCLASS_A = FakeCommand
@@ -35,20 +39,14 @@ class SimulatedHardware(BaseHardwareSimulatorClass):
         ...
 
 
-def main():
-    executor = CmdExecutor(
-        hw_interface=SimulatedHardware() if SIMULATE_ONLY else None,
-        hw_response_callable=hw_response_simulator if SIMULATE_ONLY else None,
-        config_file="./hw_config.toml",
-    )
-
+def main(executor: CmdExecutor):
     executor.start_processing_thread()
 
     ledControl = LedControl(cmd_executor=executor)
 
     if not SIMULATE_ONLY:
         cmd: List[GenericCommand] = [
-            GenericCommandBuilder.tec_status() for i in range(TOTAL_CMDS)
+            CommandBuilder.tec_status() for i in range(TOTAL_CMDS)
         ]
     else:
         cmd: List[GenericCommand] = [
@@ -59,7 +57,7 @@ def main():
         # first command execution flushes serial buffers and always takes up around 1 second
         SIMCLASS_A(SIMCLASS_A_params)
         if SIMULATE_ONLY
-        else GenericCommandBuilder.info()
+        else CommandBuilder.info()
     )
 
     a = time.perf_counter()
@@ -72,11 +70,11 @@ def main():
         try:
             assert _c.was_executed()
             assert _c.execution_successful()
-            if SIMULATE_ONLY:
-                assert _c.get_cmd_result_as_dict()
-                assert _c.get_cmd_result_as_str()
-                continue
-            print(_c.get_cmd_result_as_dict())
+            assert _c.get_cmd_result_as_dict()
+            assert _c.get_cmd_result_as_str()
+            # if SIMULATE_ONLY:
+            #     continue
+            # print(_c.get_cmd_result_as_dict())
             # assert _c.get_cmd_result_as_dict() == {
             #     "msg": "\nSoftware version: 0.2.0-simulation\r\n\n# ",
             #     "major": "0",
@@ -100,8 +98,14 @@ def main():
 
 
 if __name__ == "__main__":
+    executor = CmdExecutor(
+        hw_interface=SimulatedHardware() if SIMULATE_ONLY else None,
+        hw_response_callable=hw_response_simulator if SIMULATE_ONLY else None,
+        config_file="./hw_config.toml",
+    )
     try:
-        main()
+        main(executor=executor)
     except KeyboardInterrupt:
-        print("KeyboardInterrupt")
+        print("Received KeyboardInterrupt. Now shutting down.")
+        executor.stop_processing_thread()
         sys.exit(-1)

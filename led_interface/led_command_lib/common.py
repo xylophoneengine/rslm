@@ -1,12 +1,12 @@
 """
     command command classes are defined here
 """
-# from abc import abstractmethod
-from time import sleep
-from typing import List, Optional
-from led_interface.led_command_lib import GenericCommand
 import logging
 import re
+from time import sleep
+from typing import List, Optional
+
+from led_interface.led_command_lib import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 

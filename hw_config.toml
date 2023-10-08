@@ -65,8 +65,8 @@
     bytesize = 8               # byte size of messages
     parity = "N"               # 'N', 'E', 'O', 'M', or, 'S'
     stopbits = 1               # 1, 1.5, or, 2
-    read_timeout = 0.1         # max time to wait on read operations in seconds
-    write_timeout = 0.1        # max time to wait on write operations in seconds
+    read_timeout = 1.0         # max time to wait on read operations in seconds
+    write_timeout = 1.0        # max time to wait on write operations in seconds
     max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
     line_terminator = "\r\n"   # character used to encode a new line
     message_terminator = "# "  # characters used to encode the end of mesdsages sent by serial device
@@ -81,10 +81,10 @@
 
 # all flags need to be fully described as follows:
 #     [FLAG_NAME]
-#     flag_type = <"string" | "int" | "float" | "bool"> # mandatory
+#     flag_type = <"string" | "integer" | "float" | "bool"> # mandatory
 #     vaild_values = [...] # optional. if not provided values are not checked and directly passed to the hardware.
 #
-#     supported types: "string", "int", "float", "bool"
+#     supported types: "string", "integer", "float", "bool"
 #     to add valid string options use TOML arrays:
 #        e.g.: ["valid option A", "valid option B"]
 #     to add minimum/maximum value checking for numbers add an array with [MIN, MAX]
@@ -92,7 +92,7 @@
 #
 #     example "bus-id" flag which supports values between 0 and 100:
 #         [bus-id]
-#             type = "int"
+#             type = "integer"
 #             vaild_values = [0, 100]
 #
     [API.COMMON]
@@ -107,11 +107,11 @@
         [API.LED.board]
             # describes the connector label of a connected LED
             # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
-            type = "int"
+            type = "integer"
             valid_values = [1, 4]
 
         [API.LED.bus]
-            type = "int"
+            type = "integer"
             vaild_values = [1, 2]
 
         [API.LED.addr]
@@ -120,17 +120,17 @@
 
         [API.LED.channel]
             # the id of a LED channel to address
-            type = "int"
+            type = "integer"
             valid_values = [1, 54]
 
         [API.LED.duty]
             # pwm duty cycle to use
-            type = "int"
+            type = "integer"
             valid_values = [0, 1000]
 
         [API.LED.freq]
             # pwm duty cycle to use
-            type = "int"
+            type = "integer"
             valid_values = [100, 20000]
 
         [API.LED.ch]
@@ -140,20 +140,20 @@
 
         [API.LED.current]
             # current in mA to be used by LED drivers
-            type = "int"
+            type = "integer"
             valid_values = [0, 1000]
 
     [API.POWER]
         custom_commands = []
 
         [API.POWER.switch]
-            type = "int"
+            type = "integer"
             valid_values = [1, 3]
 
         [API.POWER.board]
             # describes the connector label of a connected LED
             # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
-            type = "int"
+            type = "integer"
             valid_values = [1, 4]
 
         [API.POWER.ch]
@@ -162,7 +162,7 @@
             valid_values = ["1", "2"]
 
         [API.POWER.temp]
-            type = "int"
+            type = "integer"
 
     [API.TEC]
         custom_commands = []

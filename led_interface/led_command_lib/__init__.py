@@ -15,15 +15,15 @@ except ImportError as e:
 
 try:
     from led_interface.led_command_lib._serialization import (  # noqa: F401
-        serialize_generic_command_program,
         deserialize_generic_command_program,
+        serialize_generic_command_program,
     )
 except ImportError as e:
     raise e
 
 try:
     from led_interface.led_command_lib._command_builder import (  # noqa: F401
-        GenericCommandBuilder,
+        CommandBuilder,
     )
 except ImportError as e:
     raise e

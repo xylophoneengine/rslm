@@ -1,10 +1,12 @@
-from abc import ABC, abstractmethod
 import logging
 import random
+from abc import ABC, abstractmethod
 from time import sleep
 from typing import Any, Dict, List, Optional, Union
-from led_interface.led_command_lib import GenericCommand
+
 import serial
+
+from led_interface.led_command_lib import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -96,13 +98,18 @@ class HWInterface(BaseHardwareSimulatorClass):
                     """
         Unknown error. Sent message and message confirmation are not identical.
         Sent Message: %s
+        Expected Message: %s
         Received Message: '%s'""",
+                    cmd,
                     cmd,
                     cmd_echo,
                 )
-            assert (
-                cmd == cmd_echo
-            ), "Sent message and message confirmation are not identical."
+                self.close_port()  # close port to initiate pipe flush as smth must have went wrong
+                return None
+                # return None
+            # assert (
+            #     cmd == cmd_echo
+            # ), "Sent message and message confirmation are not identical."
             self.port.write(bytes(self.LF, self.encoding))  # execute command
             self.port.read(self.LF_len)
             answer: str = self.port.read_until(
@@ -111,7 +118,11 @@ class HWInterface(BaseHardwareSimulatorClass):
             return answer
 
         def __execute_list_of_str(cmds: List[str]) -> List[Optional[str]]:
-            return list(map(__execute_single_str, cmds))
+            _return: List[Optional[str]] = []
+            for _cmd in cmds:
+                _return.append(__execute_single_str(_cmd))
+            # return list(map(__execute_single_str, cmds))
+            return _return
 
         try:
             if not self.port.is_open:

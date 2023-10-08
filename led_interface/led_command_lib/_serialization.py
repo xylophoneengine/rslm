@@ -1,7 +1,8 @@
-from typing import Any, List, Union
-import logging
 import importlib
+import logging
 import xml.etree.ElementTree as ET
+from typing import Any, List, Union
+
 from led_interface.led_command_lib._generic_command import GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())

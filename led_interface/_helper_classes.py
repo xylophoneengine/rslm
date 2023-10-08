@@ -1,8 +1,11 @@
 import logging
-import threading
+
+# import threading
 from typing import Any, List, Optional, Union
-from led_interface import CmdExecutor, create_command_execution_thread
-from led_interface.led_command_lib import GenericCommand, GenericCommandBuilder
+
+from led_interface import CmdExecutor  # , create_command_execution_thread
+from led_interface._executor import _command_execution_thread
+from led_interface.led_command_lib import CommandBuilder, GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -45,11 +48,13 @@ class LedControl:
             LOGGER.exception("Encountered unexpected exception.")
             raise e
         else:
-            _t: threading.Thread = create_command_execution_thread(
-                processor=self.executor, cmd=cmd
-            )
-            _t.start()
-            _t.join()
+            # _t: threading.Thread = create_command_execution_thread(
+            #     processor=self.executor, cmd=cmd
+            # )
+            # _t.setDaemon(True)
+            # _t.start()
+            # _t.join()
+            _command_execution_thread(processor=self.executor, cmd=cmd)
             return cmd  # if cmd.get_cmd_result_as_str() else None
 
     def __execute_privileged_cmd(self, cmd: GenericCommand) -> Optional[GenericCommand]:
@@ -85,15 +90,15 @@ class LedControl:
         return self.__execute_cmd(cmds)
 
     def led_version(self, bus: int, addr: str) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_version(bus=bus, addr=addr)
+        cmd: GenericCommand = CommandBuilder.led_version(bus=bus, addr=addr)
         return self.__execute_single_cmd(cmd)
 
     def led_config(self, bus: int, addr: str) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_config(bus=bus, addr=addr)
+        cmd: GenericCommand = CommandBuilder.led_config(bus=bus, addr=addr)
         return self.__execute_single_cmd(cmd)
 
     def led_pwm(self, channel: int, duty: int) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_pwm(channel=channel, duty=duty)
+        cmd: GenericCommand = CommandBuilder.led_pwm(channel=channel, duty=duty)
         return self.__execute_single_cmd(cmd)
 
     def led_current(
@@ -103,7 +108,7 @@ class LedControl:
         ch: str,
         current: int,
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_current(
+        cmd: GenericCommand = CommandBuilder.led_current(
             bus=bus, addr=addr, ch=ch, current=current
         )
         return self.__execute_single_cmd(cmd)
@@ -111,7 +116,7 @@ class LedControl:
     def led_driver_pwm(
         self, bus: int, addr: str, ch: str, value: int
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_driver_pwm(
+        cmd: GenericCommand = CommandBuilder.led_driver_pwm(
             bus=bus, addr=addr, ch=ch, value=value
         )
         return self.__execute_single_cmd(cmd, privileged=True)
@@ -119,46 +124,44 @@ class LedControl:
     def led_driver_dac(
         self, bus: int, addr: str, ch: str, value: Any
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_driver_dac(
+        cmd: GenericCommand = CommandBuilder.led_driver_dac(
             bus=bus, addr=addr, ch=ch, value=value
         )
         # TODO: find out which type value is
         return self.__execute_single_cmd(cmd, privileged=True)
 
     def led_enable(self, board: int) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_enable(board=board)
+        cmd: GenericCommand = CommandBuilder.led_enable(board=board)
         return self.__execute_single_cmd(cmd, privileged=True)
 
     def led_disable(self, board: int) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.led_disable(board=board)
+        cmd: GenericCommand = CommandBuilder.led_disable(board=board)
         return self.__execute_single_cmd(cmd, privileged=True)
 
     def info(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.info()
+        cmd: GenericCommand = CommandBuilder.info()
         return self.__execute_single_cmd(cmd)
 
     def restart(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.restart()
+        cmd: GenericCommand = CommandBuilder.restart()
         return self.__execute_single_cmd(cmd)
 
     def stop(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.stop()
+        cmd: GenericCommand = CommandBuilder.stop()
         return self.__execute_single_cmd(cmd)
 
     def status_led(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.status_led()
+        cmd: GenericCommand = CommandBuilder.status_led()
         return self.__execute_single_cmd(cmd)
 
     def game_mode_status(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.game_mode_status()
+        cmd: GenericCommand = CommandBuilder.game_mode_status()
         return self.__execute_single_cmd(cmd)
 
     def game_mode(self, enter_gamemode: bool) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.game_mode(
-            enter_gamemode=enter_gamemode
-        )
+        cmd: GenericCommand = CommandBuilder.game_mode(enter_gamemode=enter_gamemode)
         return self.__execute_single_cmd(cmd)
 
     def power_status(self) -> Optional[GenericCommand]:
-        cmd: GenericCommand = GenericCommandBuilder.power_status()
+        cmd: GenericCommand = CommandBuilder.power_status()
         return self.__execute_single_cmd(cmd)

@@ -7,10 +7,7 @@ LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
 
 try:
-    from led_interface._executor import (  # noqa: F401
-        CmdExecutor,
-        create_command_execution_thread,
-    )
+    from led_interface._executor import CmdExecutor  # noqa: F401
 except ImportError as e:
     raise e
 
@@ -18,8 +15,8 @@ try:
     from led_interface._hw_interface import (  # noqa: F401
         BaseHardwareSimulatorClass,
         HWInterface,
-        hw_response_simulator,
         execute_command,
+        hw_response_simulator,
     )
 except ImportError as e:
     raise e

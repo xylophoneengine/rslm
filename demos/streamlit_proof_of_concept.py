@@ -14,7 +14,7 @@ from streamlit_server_state import (
 sys.path.append(os.getcwd())
 try:
     from led_interface import BaseHardwareSimulatorClass
-    from led_interface.led_command_lib import GenericCommand, GenericCommandBuilder
+    from led_interface.led_command_lib import GenericCommand, CommandBuilder
     from led_interface.led_command_lib.fake_test_lib import FakeCommand
     from led_interface import CmdExecutor, LedControl, hw_response_simulator
 except ImportError:
@@ -123,21 +123,21 @@ def main_streamlit():
                 ledControl = LedControl(cmd_executor=get_processor())
 
                 cmds: List[Union[GenericCommand, List[GenericCommand]]] = [
-                    GenericCommandBuilder.info()
+                    CommandBuilder.info()
                     if not SIMULATE_ONLY
                     else SIMCLASS_A(SIMCLASS_A_params)
                     for i in range(2)
                 ]
                 cmds.append(
                     [
-                        GenericCommandBuilder.info()
+                        CommandBuilder.info()
                         if not SIMULATE_ONLY
                         else SIMCLASS_A(SIMCLASS_A_params)
                         for i in range(2)
                     ]
                 )
                 cmds.append(
-                    GenericCommandBuilder.game_mode_status()
+                    CommandBuilder.game_mode_status()
                     if not SIMULATE_ONLY
                     else SIMCLASS_A(SIMCLASS_A_params)
                 )
@@ -159,7 +159,7 @@ def main_streamlit():
             with st.spinner("Executing Single Command"):
                 ledControl = LedControl(cmd_executor=get_processor())
                 cmd: GenericCommand = (
-                    GenericCommandBuilder.info()
+                    CommandBuilder.info()
                     if not SIMULATE_ONLY
                     else SIMCLASS_A(SIMCLASS_A_params)
                 )
