@@ -9,6 +9,7 @@ LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 try:
     from led_interface.led_command_lib._generic_command import (  # noqa: F401
         GenericCommand,
+        reset_execution_state,
     )
 except ImportError as e:
     raise e

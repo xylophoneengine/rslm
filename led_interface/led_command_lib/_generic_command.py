@@ -5,7 +5,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from abc import ABCMeta, abstractmethod
 from os.path import abspath
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 import tomllib_python311 as tomllib
 
@@ -119,10 +119,10 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
 
         self.delay_seconds: float = 0
         """
-            field where user can store how many seconds is to be waited after executing this
+            field where user can store how many seconds is to be waited before executing this
             command in a series of commands. The idea is that the user can create a list of commands
-            and that a command executor takes that list, executes a command and then waits for X
-            seconds before executing the next command.
+            and that a command executor takes that list, waits for X seconds, then executes a
+            command, and repeating this process.
         """
 
     def set_cmd_as_executed(self):
@@ -453,3 +453,31 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             cfg: Dict[str, Any] = self.__get_config()
             assert self.__check_if_param_conforms_spec(attr, value, cfg[attr])
         super().__setattr__(attr, value)
+
+    def __reset(self):
+        self.timed_out.clear()
+        self.execution_successful_flag.clear()
+        self.executed.clear()
+        self._hw_return_val = None
+        self._hw_return_val_dict = None
+
+
+def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
+    """
+    this functions reverts GenericCommands to an unaltered state. Use this function before the same
+    GenericCommand object is to be executed again.
+    """
+
+    def __single(_cmd: GenericCommand) -> None:
+        _cmd.__reset()
+
+    def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
+        if isinstance(_cmd, list):
+            for _ in _cmd:
+                __multiple(_)
+        elif isinstance(_cmd, GenericCommand):
+            __single(_cmd)
+        else:
+            raise AssertionError()
+
+    __multiple(cmd)

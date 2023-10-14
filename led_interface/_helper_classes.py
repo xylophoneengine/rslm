@@ -3,8 +3,8 @@ import logging
 # import threading
 from typing import Any, List, Optional, Union
 
-from led_interface import CmdExecutor  # , create_command_execution_thread
-from led_interface._executor import _command_execution_thread
+from led_interface import CmdExecutor
+from led_interface._executor import _execute_command
 from led_interface.led_command_lib import CommandBuilder, GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -54,7 +54,7 @@ class LedControl:
             # _t.setDaemon(True)
             # _t.start()
             # _t.join()
-            _command_execution_thread(processor=self.executor, cmd=cmd)
+            _execute_command(processor=self.executor, cmd=cmd)
             return cmd  # if cmd.get_cmd_result_as_str() else None
 
     def __execute_privileged_cmd(self, cmd: GenericCommand) -> Optional[GenericCommand]:

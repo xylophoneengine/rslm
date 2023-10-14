@@ -3,7 +3,7 @@ import sys
 import threading
 from os.path import isfile
 from queue import Empty, Queue
-from time import sleep
+from time import perf_counter, sleep
 from typing import Callable, List, Optional, Tuple, Union
 
 import tomllib_python311
@@ -13,7 +13,7 @@ from led_interface._hw_interface import (
     HWInterface,
     execute_command,
 )
-from led_interface.led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand, reset_execution_state
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -68,7 +68,7 @@ class CmdExecutor:
         self.processing_done: threading.Event = threading.Event()
         self.is_deamon: bool = daemon_mode
 
-    def process_generic_command(self, cmd: GenericCommand) -> None:
+    def __process_generic_command(self, cmd: GenericCommand) -> None:
         if LOGGER_INFO_ENABLED:
             LOGGER.info("Now processing command %s: '%s'", cmd.uuid, str(cmd))
         try:
@@ -86,7 +86,7 @@ class CmdExecutor:
                 LOGGER.critical("Received SIGINT. Now terminating.")
                 return
             try:
-                self.process_generic_command(_cmd)
+                self.__process_generic_command(_cmd)
                 with _cmd.lock:
                     _cmd.lock.notify()
             except KeyboardInterrupt as _k:
@@ -188,7 +188,7 @@ class CmdExecutor:
             raise _e
 
 
-def _command_execution_thread(
+def _execute_command(
     processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 ) -> None:
     def __single(cmd: GenericCommand):
@@ -250,7 +250,7 @@ def _command_execution_thread(
 #     processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 # ) -> threading.Thread:
 #     _t: threading.Thread = threading.Thread(
-#         target=_command_execution_thread, args=[processor, cmd], daemon=True
+#         target=_execute_command, args=[processor, cmd], daemon=True
 #     )
 #     _t.setDaemon(True)
 #     return _t
@@ -269,27 +269,192 @@ class CommandPlayer:
         cmds: List[Union[GenericCommand, List[GenericCommand]]],  # the commands to play
         executor: CmdExecutor,  # the CmdExecutor to use to play commands
         repeat: bool = True,  # wether to repeat the passed playlist
+        retries: int = 2,  # number of retries on failed command/command-groups
     ) -> None:
         self.playlist: List[Union[GenericCommand, List[GenericCommand]]] = cmds
+        """commands to play as nested list"""
+
         self.player: CmdExecutor = executor
+        """the executor which interfaces with the hardware"""
+
         self.repeat: bool = repeat
+        """if the commands should be repeated or not"""
+
         self.next_track: Union[GenericCommand, List[GenericCommand]] = self.playlist[0]
+        """"the track which is going to be played next"""
+
         self.next_track_id: int = 0
+        """the index of the next track; strating at 0"""
+
+        self.timer: Optional[threading.Timer] = None
+        """the timer object which leads to track execution"""
+
+        self.__timer_start_time: Optional[float] = None
+        """time as float when the last timer was started"""
+
+        self.__delay_override: Optional[float] = None
+        """stores how much time was left on the timer if player was paused"""
+
+        self.retries: int = retries
+        """number of retries when a track fails to play"""
+
+        self.__playing: bool = False
+        """stores true if the player is currently running"""
+
+    def __execute_cmd(self) -> None:
+        def __single(_cmd: GenericCommand) -> None:
+            try:
+                reset_execution_state(
+                    _cmd
+                )  # reset object if it was already previously executed
+                assert _cmd.execution_successful()
+            except AssertionError as e:
+                # TODO implement error handling
+                raise e
+
+        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
+            if isinstance(_cmd, GenericCommand):
+                __single(_cmd)
+            elif isinstance(_cmd, list):
+                for _ in _cmd:
+                    __multiple(_)
+            else:
+                raise AssertionError()
+
+        def __execution_failed(
+            _cmd: Union[GenericCommand, List[GenericCommand]]
+        ) -> bool:
+            try:
+                __multiple(_cmd)
+            except Exception:
+                return True
+            return False
+
+        def __execute(
+            _player: CmdExecutor, _cmd: Union[GenericCommand, List[GenericCommand]]
+        ) -> bool:
+            _execute_command(_player, _cmd)
+            return __execution_failed(_cmd)
+
+        failure_status: bool = __execute(self.player, self.next_track)
+
+        if not failure_status:
+            self.next()
+            return
+
+        for _ in range(self.retries):
+            LOGGER.critical("CommandPlayer unable to execute next track. Retrying.")
+            if not __execute(self.player, self.next_track):
+                self.next()
+                return
+
+        LOGGER.critical("CommandPlayer unable to execute tracks. Now stopping.")
+
+        self.stop()
+
+        # TODO implement error handling and notifications
+
+    def __start_timer(self, delay_override: Optional[float] = None) -> None:
+        self.timer = threading.Timer(
+            delay_override
+            if delay_override
+            else CommandPlayer.__get_delay_of_cmd(self.next_track),
+            self.__execute_cmd,
+        )
+        self.__timer_start_time = perf_counter()
+        self.timer.start()
 
     def play(self) -> None:
-        ...
+        if self.__playing:
+            return
+        self.__playing = True
 
     def pause(self) -> None:
-        ...
+        if not self.__playing:  # player is paused
+            self.__playing = True
+            self.__start_timer(self.__delay_override)
+        else:  # player is running
+            self.__playing = False
+            assert self.__timer_start_time
+            self.__delay_override = perf_counter() - self.__timer_start_time
+            if self.timer:
+                self.timer.cancel()
+            self.timer = None
 
     def stop(self) -> None:
-        ...
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        self.__playing = False
+        self.next_track = self.playlist[0]
+        self.next_track_id = 0
 
     def next(self) -> None:
-        ...
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+
+        if self.next_track_id >= len(self.playlist):
+            self.next_track_id = 0
+            if self.repeat:  # exit when playlist is over
+                self.stop()
+                return
+        else:
+            self.next_track_id += 1
+
+        self.playlist[self.next_track_id]
+
+        self.__start_timer()
 
     def previous(self) -> None:
-        ...
+        """
+        if player is playing, current timer is stopped and a new timer for the previous track is
+        started. In the case that the first track was currently playing, the last track is started.
+        If, however, repeat is false, the player is stopped.
+        """
+        assert self.__playing
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+
+        if self.next_track_id >= 0:
+            self.next_track_id = len(self.playlist) - 1
+            if self.repeat:  # exit when playlist is over
+                self.stop()
+                return
+        else:
+            self.next_track_id -= 1
+
+        self.playlist[self.next_track_id]
+
+        self.__start_timer()
 
     def next_command(self) -> Tuple[int, Union[GenericCommand, List[GenericCommand]]]:
+        """
+        returns the next track and its index in the playlist
+        """
         return self.next_track_id, self.next_track
+
+    @staticmethod
+    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+        """
+        Returns time in seconds to wait before executing a command.
+        Commands which are grouped and need to be executed directly one after the other are
+        expected to be stored in a list. The delay of the (recursively) last element in said list
+        is used.
+        """
+
+        def __single(_cmd: GenericCommand) -> float:
+            assert isinstance(_cmd, GenericCommand)
+            return _cmd.delay_seconds
+
+        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+            if isinstance(_cmd, GenericCommand):
+                return __single(_cmd)
+            elif isinstance(_cmd, list):
+                return __multiple(_cmd[-1])
+            raise AssertionError(
+                f"Expected GenericCommand or list of GenericCommands and not '{type(_cmd)}'."
+            )
+
+        return __multiple(cmd)

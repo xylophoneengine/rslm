@@ -1,8 +1,8 @@
 """
-This module is used to handle internally to indicate that SIGINT was received.
-Do take care, that signals are handled asynchronously in the main thread.
+This module is used internally to handle SIGINT receival.
+Do take care, that signals are handled asynchronously by the main thread.
 In other words, if the main thread is not alive, blocked, or, waiting on an event,
-then SIGINT will only processed once the main thread is freed.
+then SIGINT will only be processed once the main thread is freed.
 """
 import logging
 import signal
