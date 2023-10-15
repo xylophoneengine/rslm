@@ -19,7 +19,7 @@ class BaseFakeCommand(GenericCommand):
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self.config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = CONFIG_SECTION_ID
 
 
 class FakeCommand(BaseFakeCommand):
@@ -36,6 +36,7 @@ class FakeCommand(BaseFakeCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         self._hw_return_val = msg
         self._hw_return_val_dict = {"msg": msg}
+        self._execution_successful_flag.set()
 
 
 class FakeCustomCommand(BaseFakeCommand):
@@ -47,3 +48,4 @@ class FakeCustomCommand(BaseFakeCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         self._hw_return_val = msg
         self._hw_return_val_dict = {"msg": msg}
+        self._execution_successful_flag.set()

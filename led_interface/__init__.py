@@ -7,7 +7,7 @@ LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
 
 try:
-    from led_interface._executor import CmdExecutor  # noqa: F401
+    from led_interface._executor import CmdExecutor, CommandPlayer  # noqa: F401
 except ImportError as e:
     raise e
 
@@ -24,5 +24,16 @@ except ImportError as e:
 
 try:
     from led_interface._helper_classes import LedControl  # noqa: F401
+except ImportError as e:
+    raise e
+
+try:
+    from led_interface.led_command_lib import (  # noqa: F401
+        CommandBuilder,
+        GenericCommand,
+        deserialize_generic_command_program,
+        reset_execution_state,
+        serialize_generic_command_program,
+    )
 except ImportError as e:
     raise e

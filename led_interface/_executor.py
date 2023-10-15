@@ -4,7 +4,7 @@ import threading
 from os.path import isfile
 from queue import Empty, Queue
 from time import perf_counter, sleep
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 import tomllib_python311
 from led_interface.__sigint_handling import SIGINT_RECEIVED
@@ -266,12 +266,14 @@ class CommandPlayer:
 
     def __init__(
         self,
-        cmds: List[Union[GenericCommand, List[GenericCommand]]],  # the commands to play
+        cmds: Sequence[
+            Union[GenericCommand, List[GenericCommand]]
+        ],  # the commands to play
         executor: CmdExecutor,  # the CmdExecutor to use to play commands
         repeat: bool = True,  # wether to repeat the passed playlist
         retries: int = 2,  # number of retries on failed command/command-groups
     ) -> None:
-        self.playlist: List[Union[GenericCommand, List[GenericCommand]]] = cmds
+        self.playlist: Sequence[Union[GenericCommand, List[GenericCommand]]] = cmds
         """commands to play as nested list"""
 
         self.player: CmdExecutor = executor
@@ -302,22 +304,21 @@ class CommandPlayer:
         """stores true if the player is currently running"""
 
     def __execute_cmd(self) -> None:
-        def __single(_cmd: GenericCommand) -> None:
+        def __single_success(_cmd: GenericCommand) -> None:
             try:
-                reset_execution_state(
-                    _cmd
-                )  # reset object if it was already previously executed
                 assert _cmd.execution_successful()
             except AssertionError as e:
                 # TODO implement error handling
                 raise e
 
-        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
+        def __multiple_successes(
+            _cmd: Union[GenericCommand, List[GenericCommand]]
+        ) -> None:
             if isinstance(_cmd, GenericCommand):
-                __single(_cmd)
+                __single_success(_cmd)
             elif isinstance(_cmd, list):
                 for _ in _cmd:
-                    __multiple(_)
+                    __multiple_successes(_)
             else:
                 raise AssertionError()
 
@@ -325,14 +326,18 @@ class CommandPlayer:
             _cmd: Union[GenericCommand, List[GenericCommand]]
         ) -> bool:
             try:
-                __multiple(_cmd)
-            except Exception:
+                __multiple_successes(_cmd)
+            except Exception as e:
+                LOGGER.exception(e)
                 return True
             return False
 
         def __execute(
             _player: CmdExecutor, _cmd: Union[GenericCommand, List[GenericCommand]]
         ) -> bool:
+            reset_execution_state(
+                _cmd
+            )  # reset object if it was already previously executed
             _execute_command(_player, _cmd)
             return __execution_failed(_cmd)
 
@@ -368,6 +373,7 @@ class CommandPlayer:
         if self.__playing:
             return
         self.__playing = True
+        self.__start_timer()
 
     def pause(self) -> None:
         if not self.__playing:  # player is paused
@@ -394,9 +400,9 @@ class CommandPlayer:
             self.timer.cancel()
             self.timer = None
 
-        if self.next_track_id >= len(self.playlist):
+        if self.next_track_id >= len(self.playlist) - 1:
             self.next_track_id = 0
-            if self.repeat:  # exit when playlist is over
+            if not self.repeat:  # exit when playlist is over
                 self.stop()
                 return
         else:
@@ -434,6 +440,9 @@ class CommandPlayer:
         returns the next track and its index in the playlist
         """
         return self.next_track_id, self.next_track
+
+    def is_playing(self) -> bool:
+        return True if self.__playing else False
 
     @staticmethod
     def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> float:

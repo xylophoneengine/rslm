@@ -23,45 +23,57 @@ class CommandBuilder:
             )
 
     @staticmethod
-    def info() -> GenericCommand:
+    def info(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _common.Info()
+        cmd: GenericCommand = _common.Info()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     @staticmethod
-    def restart() -> GenericCommand:
+    def restart(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _common.Restart()
+        cmd: GenericCommand = _common.Restart()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     @staticmethod
-    def stop() -> GenericCommand:
+    def stop(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _common.Stop()
+        cmd: GenericCommand = _common.Stop()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     @staticmethod
-    def status_led() -> GenericCommand:
+    def status_led(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _common.StatusLed()
+        cmd: GenericCommand = _common.StatusLed()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     @staticmethod
-    def game_mode_status() -> GenericCommand:
+    def game_mode_status(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _common.GameModeStatus()
+        cmd: GenericCommand = _common.GameModeStatus()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     @staticmethod
-    def game_mode(enter_gamemode: bool) -> GenericCommand:
+    def game_mode(enter_gamemode: bool, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _common.GameMode()
         cmd.enter_gamemode = enter_gamemode
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def memory() -> GenericCommand:
+    def memory(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _common.Memory()
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_version(bus: int, addr: str) -> GenericCommand:
+    def led_version(bus: int, addr: str, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedVersion()
         cmd.bus = bus
@@ -69,35 +81,35 @@ class CommandBuilder:
         return cmd
 
     @staticmethod
-    def led_config(bus: int, addr: str) -> GenericCommand:
+    def led_config(bus: int, addr: str, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedConfig()
         cmd.bus = bus
         cmd.addr = addr
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_pwm(channel: int, duty: int) -> GenericCommand:
+    def led_pwm(channel: int, duty: int, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedPwm()
         cmd.channel = channel
         cmd.duty = duty
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_freq(channel: int, freq: int) -> GenericCommand:
+    def led_freq(channel: int, freq: int, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedFreq()
         cmd.channel = channel
         cmd.freq = freq
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
     def led_current(
-        bus: int,
-        addr: str,
-        ch: str,
-        current: int,
+        bus: int, addr: str, ch: str, current: int, delay_seconds: float = 0.0
     ) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedCurrent()
@@ -105,20 +117,26 @@ class CommandBuilder:
         cmd.addr = addr
         cmd.ch = ch
         cmd.current = current
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_driver_pwm(bus: int, addr: str, ch: str, value: int) -> GenericCommand:
+    def led_driver_pwm(
+        bus: int, addr: str, ch: str, value: int, delay_seconds: float = 0.0
+    ) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDriverPwm()
         cmd.bus = bus
         cmd.addr = addr
         cmd.ch = ch
         cmd.value = value
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_driver_dac(bus: int, addr: str, ch: str, value: Any) -> GenericCommand:
+    def led_driver_dac(
+        bus: int, addr: str, ch: str, value: Any, delay_seconds: float = 0.0
+    ) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDriverDac()
         cmd.bus = bus
@@ -126,41 +144,50 @@ class CommandBuilder:
         cmd.ch = ch
         cmd.value = value
         # TODO: find out which type value is
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_enable(board: int) -> GenericCommand:
+    def led_enable(board: int, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedEnable()
         cmd.board = board
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_disable(board: int) -> GenericCommand:
+    def led_disable(board: int, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDisable()
         cmd.board = board
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_rescan() -> GenericCommand:
+    def led_rescan(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedRescan()
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def led_status() -> GenericCommand:
+    def led_status(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedStatus()
+        cmd.delay_seconds = delay_seconds
         return cmd
 
     @staticmethod
-    def power_status() -> GenericCommand:
+    def power_status(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _power.PowerStatus()
+        cmd: GenericCommand = _power.PowerStatus()
+        cmd.delay_seconds = delay_seconds
+        return cmd
 
     # TODO implement Tec commmands
     @staticmethod
-    def tec_status() -> GenericCommand:
+    def tec_status(delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
-        return _tec.TecStatus()
+        cmd: GenericCommand = _tec.TecStatus()
+        cmd.delay_seconds = delay_seconds
+        return cmd

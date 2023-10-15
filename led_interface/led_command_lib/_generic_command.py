@@ -105,16 +105,16 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         self.timed_out: threading.Event = threading.Event()
         """timeout flag. if set a timeout occured during execution"""
 
-        self.config_section_name: Optional[str] = None
+        self._config_section_name: Optional[str] = None
         """
             section name where command specifications are stored in the config toml-file
             value is to be set by sub classes
         """
 
-        self.executed: threading.Event = threading.Event()
+        self._executed: threading.Event = threading.Event()
         """stores if cmd was executed. to be set by executor"""
 
-        self.execution_successful_flag: threading.Event = threading.Event()
+        self._execution_successful_flag: threading.Event = threading.Event()
         """stores if execution was successful"""
 
         self.delay_seconds: float = 0
@@ -126,14 +126,14 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         """
 
     def set_cmd_as_executed(self):
-        if not self.executed.isSet():
-            self.executed.set()
+        if not self._executed.isSet():
+            self._executed.set()
 
     def was_executed(self) -> bool:
-        return self.executed.isSet()
+        return self._executed.isSet()
 
     def execution_successful(self) -> bool:
-        return self.execution_successful_flag.isSet()
+        return self._execution_successful_flag.isSet()
 
     def generic_getter(self, attr: str):
         """access value of passed attribute
@@ -196,7 +196,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         """
         self._hw_return_val = msg
         self._hw_return_val_dict = {"msg": msg}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
     def get_cmd_result_as_dict(self) -> Optional[Dict[str, Any]]:
         """the execution result of this command is accessed with this method
@@ -233,7 +233,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         returns the stringh which can be executed.
         Raises Union[AssertionError, AttributeError] if command is invalid
         """
-        if self.config_section_name is None:
+        if self._config_section_name is None:
             LOGGER.critical("Command type was not set. Unable to check config.")
             raise AttributeError("Command type not set.")
         cfg: Dict[str, Any] = self.__get_config()
@@ -266,10 +266,10 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
     def __get_config(self) -> Dict[str, Any]:
         """returns the needed section of the hardware config"""
         assert (
-            self.config_section_name and GenericCommand.hardware_config
+            self._config_section_name and GenericCommand.hardware_config
         ), "GenericCommand not properly configured."
         cfg: Dict[str, Any] = GenericCommand.hardware_config[API_CONFIG_SECTION_ID][
-            self.config_section_name
+            self._config_section_name
         ]
         if self.base_command in cfg[API_CONFIG_CUSTOM_COMMANDS_SECTION_ID]:
             return cfg[self.base_command]
@@ -454,10 +454,10 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             assert self.__check_if_param_conforms_spec(attr, value, cfg[attr])
         super().__setattr__(attr, value)
 
-    def __reset(self):
+    def _reset(self):
         self.timed_out.clear()
-        self.execution_successful_flag.clear()
-        self.executed.clear()
+        self._execution_successful_flag.clear()
+        self._executed.clear()
         self._hw_return_val = None
         self._hw_return_val_dict = None
 
@@ -469,7 +469,7 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
     """
 
     def __single(_cmd: GenericCommand) -> None:
-        _cmd.__reset()
+        _cmd._reset()
 
     def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
         if isinstance(_cmd, list):

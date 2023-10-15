@@ -20,7 +20,7 @@ class BaseTecCommand(GenericCommand):
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self.config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = CONFIG_SECTION_ID
 
 
 class TecStatus(BaseTecCommand):
@@ -90,7 +90,7 @@ class TecStatus(BaseTecCommand):
         self._hw_return_val = msg
         self._hw_return_val_dict = __parse_tec_status(tec_status_str=msg)
         self._hw_return_val_dict["msg"] = msg
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class TecTemp(BaseTecCommand):
@@ -105,9 +105,9 @@ class TecTemp(BaseTecCommand):
         super()._parse_cmd_result(msg)
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "notok" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
         elif "ok" in _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
         else:
             raise AssertionError(f"Unexpected hardware return value: '{msg}'")
 
@@ -121,9 +121,9 @@ class TecStart(BaseTecCommand):
         super()._parse_cmd_result(msg)
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "notok" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
         elif "ok" in _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
         else:
             raise AssertionError(f"Unexpected hardware return value: '{msg}'")
 
@@ -137,8 +137,8 @@ class TecStop(BaseTecCommand):
         super()._parse_cmd_result(msg)
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "notok" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
         elif "ok" in _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
         else:
             raise AssertionError(f"Unexpected hardware return value: '{msg}'")

@@ -21,7 +21,7 @@ class BaseCommonCommand(GenericCommand):
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self.config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = CONFIG_SECTION_ID
 
 
 class Info(BaseCommonCommand):
@@ -66,7 +66,7 @@ class Info(BaseCommonCommand):
             "patch": patch,
             "sim": sim,
         }
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class Restart(BaseCommonCommand):
@@ -79,10 +79,10 @@ class Restart(BaseCommonCommand):
         super().__init__("restart", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
-        sleep(2)
+        sleep(secs=2)
         self._hw_return_val = None
         self._hw_return_val_dict = None
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class Stop(BaseCommonCommand):
@@ -98,7 +98,7 @@ class Stop(BaseCommonCommand):
         assert "ok" in msg, "Stop command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class StatusLed(BaseCommonCommand):
@@ -117,7 +117,7 @@ class StatusLed(BaseCommonCommand):
         ), "Status-LED test command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class GameModeStatus(BaseCommonCommand):
@@ -149,7 +149,7 @@ class GameModeStatus(BaseCommonCommand):
         status_bool: bool = bool(int(status))  # 0->off; not 0 -> on
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": msg, "status": status_bool}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class GameMode(BaseCommonCommand):
@@ -174,7 +174,7 @@ class GameMode(BaseCommonCommand):
         ), "Gamemmode command was not acknowledged by the serial device."
         self._hw_return_val = "ok"
         self._hw_return_val_dict = {"msg": "ok"}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class Memory(BaseCommonCommand):
@@ -220,4 +220,4 @@ class Memory(BaseCommonCommand):
             "lowest free heap": lowest_heap,
             "msg": msg,
         }
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()

@@ -2,7 +2,7 @@ import logging
 import os
 import sys
 import time
-from typing import List, Optional, Union
+from typing import Iterable, List, Optional, Type, Union
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 logging.basicConfig(level=logging.INFO)
@@ -23,8 +23,8 @@ except ImportError as ie:
     raise ie
 
 SIMULATE_ONLY: bool = not True
-SIMCLASS_A = FakeCommand
-SIMCLASS_A_params = 12
+SIMCLASS_A: Type[GenericCommand] = FakeCommand
+SIMCLASS_A_params: Iterable = [12]
 TOTAL_CMDS: int = 100
 
 
@@ -50,12 +50,12 @@ def main(executor: CmdExecutor):
         ]
     else:
         cmd: List[GenericCommand] = [
-            SIMCLASS_A(SIMCLASS_A_params) for i in range(TOTAL_CMDS)
+            SIMCLASS_A(*SIMCLASS_A_params) for i in range(TOTAL_CMDS)
         ]
 
     ledControl.execute_pre_constructed_cmd(
         # first command execution flushes serial buffers and always takes up around 1 second
-        SIMCLASS_A(SIMCLASS_A_params)
+        SIMCLASS_A(*SIMCLASS_A_params)
         if SIMULATE_ONLY
         else CommandBuilder.info()
     )
@@ -95,6 +95,7 @@ def main(executor: CmdExecutor):
     else:
         print(f"Time per command: {a / TOTAL_CMDS}s")
     print(f"{TOTAL_CMDS - borked_counter}/{TOTAL_CMDS} successful")
+    return
 
 
 if __name__ == "__main__":
@@ -105,6 +106,7 @@ if __name__ == "__main__":
     )
     try:
         main(executor=executor)
+        executor.stop_processing_thread()
     except KeyboardInterrupt:
         print("Received KeyboardInterrupt. Now shutting down.")
         executor.stop_processing_thread()

@@ -20,7 +20,7 @@ class BasePowerCommand(GenericCommand):
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self.config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = CONFIG_SECTION_ID
 
 
 class PowerStatus(BasePowerCommand):
@@ -86,7 +86,7 @@ class PowerStatus(BasePowerCommand):
             for _ in _matches:
                 self._hw_return_val_dict[f"Board {match[0]}"][f"V_LED {_[0]}"] = _[1]
 
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class PowerHssOff(BasePowerCommand):
@@ -97,7 +97,7 @@ class PowerHssOff(BasePowerCommand):
         assert msg
         super()._parse_cmd_result(msg)
         if "ok" not in msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
 
 
 class PowerHss(BasePowerCommand):
@@ -111,11 +111,11 @@ class PowerHss(BasePowerCommand):
         super()._parse_cmd_result(msg)
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "ok" not in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "wrongboardorswitch" in _msg or "wrongargument" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         raise AssertionError(f"Unexpected hardware return value: '{msg}'")

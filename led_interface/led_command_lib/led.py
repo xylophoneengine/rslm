@@ -20,7 +20,7 @@ class BaseLedCommand(GenericCommand):
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self.config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = CONFIG_SECTION_ID
 
 
 class LedVersion(BaseLedCommand):
@@ -49,11 +49,11 @@ class LedVersion(BaseLedCommand):
         self._hw_return_val_dict = {"msg": msg}
 
         if "invalid bus or address" in msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "could not get version" in msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         match: Optional[re.Match] = re.search(
@@ -73,7 +73,7 @@ class LedVersion(BaseLedCommand):
         patch: str = match.group("patch")
         assert patch, "Unable to parse patch LED-software version."
         self._hw_return_val_dict["patch"] = patch
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class LedConfig(BaseLedCommand):
@@ -102,11 +102,11 @@ class LedConfig(BaseLedCommand):
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
 
         if "invalidbusoraddress" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             self._hw_return_val_dict["config"] = "invalid bus or address"
             return
         elif "couldnotgetversion" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             self._hw_return_val_dict["config"] = "could not get version"
             return
         elif "2singleDACs" in _msg:
@@ -122,7 +122,7 @@ class LedConfig(BaseLedCommand):
         elif "invalidDACresolution" in _msg:
             self._hw_return_val_dict["config"] = "invalid DAC resolution"
 
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class LedPwm(BaseLedCommand):
@@ -144,11 +144,11 @@ class LedPwm(BaseLedCommand):
         _msg = _msg.replace(" ", "")
 
         if "notok" == _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "ok" == _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
             return
 
         raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
@@ -172,11 +172,11 @@ class LedFreq(BaseLedCommand):
         self._hw_return_val_dict = {"msg": _msg}
         _msg = _msg.replace(" ", "")
         if "notok" == _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "ok" == _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
             return
 
         raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
@@ -207,14 +207,14 @@ class LedCurrent(BaseLedCommand):
         self._hw_return_val = msg
         self._hw_return_val_dict = {"msg": msg}
         if _msg == "ok":
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
         elif _msg == "wrongchannel":
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
         elif _msg == "invalidbusoraddress":
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
         else:
             raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class LedDriverPwm(BaseLedCommand):
@@ -239,11 +239,11 @@ class LedDriverPwm(BaseLedCommand):
 
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "invalidbusoraddress" in _msg or "wrongchannel" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "ok" in _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
             return
 
         raise AssertionError("Unexpected hardware return value.")
@@ -272,11 +272,11 @@ class LedDriverDac(BaseLedCommand):
 
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "invalidbusoraddress" in _msg or "wrongchannel" in _msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
             return
 
         if "ok" in _msg:
-            self.execution_successful_flag.set()
+            self._execution_successful_flag.set()
             return
 
         raise AssertionError("Unexpected hardware return value.")
@@ -294,7 +294,7 @@ class LedEnable(BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         super()._parse_cmd_result(msg)
         if "enabled" not in msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
 
 
 class LedDisable(BaseLedCommand):
@@ -309,7 +309,7 @@ class LedDisable(BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         super()._parse_cmd_result(msg)
         if "disabled" not in msg:
-            self.execution_successful_flag.clear()
+            self._execution_successful_flag.clear()
 
 
 class LedRescan(BaseLedCommand):
@@ -335,7 +335,7 @@ class LedRescan(BaseLedCommand):
         assert match, "Led rescan Unsuccessful."
         self._hw_return_val = msg
         self._hw_return_val_dict = {"msg": msg}
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
 
 
 class LedStatus(BaseLedCommand):
@@ -424,4 +424,4 @@ class LedStatus(BaseLedCommand):
         self._hw_return_val = msg
         output["msg"] = msg
         self._hw_return_val_dict = output
-        self.execution_successful_flag.set()
+        self._execution_successful_flag.set()
