@@ -1,38 +1,43 @@
 """
     functional tec command classes are defined here
+    Make sure that all definitions, which are not a command class, start with an undersco_re.
+    Name definitions with an underscore will be filtered out. This way using the dir()-function all
+    relevant classes can be attained programmatically.
 """
-import logging
-import re
-from typing import Dict, List, Optional, Union
+import logging as _logging
+import re as _re
+import typing as _tp
 
-from led_interface.led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand as _GenericCommand
 
-logging.getLogger(__name__).addHandler(logging.NullHandler())
+_logging.getLogger(__name__).addHandler(_logging.NullHandler())
 
-CONFIG_SECTION_ID: str = "TEC"
+_CONFIG_SECTION_ID: str = "TEC"
 
 
-class BaseTecCommand(GenericCommand):
+class _BaseTecCommand(_GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = [],
+        ordered_param_name_list: _tp.List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self._config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = _CONFIG_SECTION_ID
 
 
-class TecStatus(BaseTecCommand):
+class TecStatus(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec status", [])
         # raise NotImplementedError("tec commands are currently not supported")
 
     def _parse_cmd_result(self, msg: str) -> None:
-        def __parse_tec_status(tec_status_str) -> Dict[str, Union[str, Dict[str, str]]]:
+        def __parse_tec_status(
+            tec_status_str,
+        ) -> _tp.Dict[str, _tp.Union[str, _tp.Dict[str, str]]]:
             output = {}
             _ = list(
-                filter(None, re.split(pattern=r"(Board\s\d+)", string=tec_status_str))
+                filter(None, _re.split(pattern=r"(Board\s\d+)", string=tec_status_str))
             )
             if _[0] == "\n":
                 _ = _[1:]
@@ -49,14 +54,16 @@ class TecStatus(BaseTecCommand):
                 board_info = _[1]
 
                 for entry in ["TEC FW-Version", "TEC state"]:
-                    match = re.search(entry + r":\s*(?P<result>.*)", board_info)
+                    match = _re.search(entry + r":\s*(?P<result>.*)", board_info)
                     assert match
                     result = match.group("result")
                     assert result
                     info_dict[entry] = result.replace("\r", "").replace("\n", "")
 
                 board_by_channel = list(
-                    filter(None, re.split(pattern=r"(Channel\s\d+)", string=board_info))
+                    filter(
+                        None, _re.split(pattern=r"(Channel\s\d+)", string=board_info)
+                    )
                 )[1:]
                 try:
                     board_by_channel = [
@@ -75,7 +82,7 @@ class TecStatus(BaseTecCommand):
                         "Heatsink temp",
                         "Fan speed",
                     ]:
-                        match = re.search(entry + r":\s*(?P<result>.*)", channel[1])
+                        match = _re.search(entry + r":\s*(?P<result>.*)", channel[1])
                         assert match
                         result = match.group("result")
                         assert result
@@ -93,12 +100,12 @@ class TecStatus(BaseTecCommand):
         self._execution_successful_flag.set()
 
 
-class TecTemp(BaseTecCommand):
+class TecTemp(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec temp", ["board", "ch", "temp"])
-        self.board: Optional[int] = None
-        self.ch: Optional[str] = None
-        self.temp: Optional[int] = None
+        self.board: _tp.Optional[int] = None
+        self.ch: _tp.Optional[str] = None
+        self.temp: _tp.Optional[int] = None
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -112,7 +119,7 @@ class TecTemp(BaseTecCommand):
             raise AssertionError(f"Unexpected hardware return value: '{msg}'")
 
 
-class TecStart(BaseTecCommand):
+class TecStart(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec start", [], True)
 
@@ -128,7 +135,7 @@ class TecStart(BaseTecCommand):
             raise AssertionError(f"Unexpected hardware return value: '{msg}'")
 
 
-class TecStop(BaseTecCommand):
+class TecStop(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec stop", [], True)
 

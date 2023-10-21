@@ -1,9 +1,13 @@
+import logging
 import os
 import sys
 
+logging.getLogger(__name__).addHandler(logging.NullHandler())
+logging.basicConfig(level=logging.INFO)
+
 sys.path.append(os.getcwd())
 try:
-    from led_interface_gui import start_gui
+    from led_interface import start_gui
 except ImportError as ie:
     print("import error")
     raise ie

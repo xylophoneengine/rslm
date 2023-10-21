@@ -3,6 +3,11 @@ import logging
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
+try:
+    from led_interface.gui import start_gui  # noqa: F401
+except ImportError as e:
+    raise e
+
 
 try:
     from led_interface._executor import CmdExecutor, CommandPlayer  # noqa: F401

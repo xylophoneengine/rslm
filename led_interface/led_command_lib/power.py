@@ -1,29 +1,32 @@
 """
     functional power command classes are defined here
+    Make sure that all definitions, which are not a command class, start with an undersco_re.
+    Name definitions with an underscore will be filtered out. This way using the dir()-function all
+    relevant classes can be attained programmatically.
 """
-import logging
-import re
-from typing import Any, List, Optional
+import logging as _logging
+import re as _re
+import typing as _tp
 
-from led_interface.led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand as _GenericCommand
 
-logging.getLogger(__name__).addHandler(logging.NullHandler())
+_logging.getLogger(__name__).addHandler(_logging.NullHandler())
 
-CONFIG_SECTION_ID: str = "POWER"
+_CONFIG_SECTION_ID: str = "POWER"
 
 
-class BasePowerCommand(GenericCommand):
+class _BasePowerCommand(_GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = [],
+        ordered_param_name_list: _tp.List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self._config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = _CONFIG_SECTION_ID
 
 
-class PowerStatus(BasePowerCommand):
+class PowerStatus(_BasePowerCommand):
     """
     this class wraps the 'power status' command.
 
@@ -49,7 +52,7 @@ class PowerStatus(BasePowerCommand):
         self._hw_return_val_dict = {"msg": msg}
 
         # check board activity
-        matches: List[Any] = re.findall(
+        matches: _tp.List[_tp.Any] = _re.findall(
             pattern=r"PSU (?P<psu>.):\s+(?P<status>\w+)", string=msg
         )
         assert matches
@@ -57,7 +60,9 @@ class PowerStatus(BasePowerCommand):
             self._hw_return_val_dict[f"PSU {match[0]}"] = match[1]
 
         # check individual boards
-        matches: List[Any] = re.split(pattern=r"Board (?P<board>\d+):", string=msg)[1:]
+        matches: _tp.List[_tp.Any] = _re.split(
+            pattern=r"Board (?P<board>\d+):", string=msg
+        )[1:]
 
         try:
             matches = [(matches[i], matches[i + 1]) for i in range(0, len(matches), 2)]
@@ -70,7 +75,7 @@ class PowerStatus(BasePowerCommand):
             self._hw_return_val_dict[f"Board {match[0]}"] = {}
 
             # power
-            _match: Optional[re.Match] = re.search(
+            _match: _tp.Optional[_re.Match] = _re.search(
                 pattern=r"Power:\s(?P<power>\w+)", string=match[1]
             )
             assert _match
@@ -80,7 +85,7 @@ class PowerStatus(BasePowerCommand):
             )
 
             # vleds status
-            _matches: List[Any] = re.findall(
+            _matches: _tp.List[_tp.Any] = _re.findall(
                 pattern=r"V_LED (?P<vLedId>\w): (?P<status>\w+)", string=match[1]
             )
             for _ in _matches:
@@ -89,7 +94,7 @@ class PowerStatus(BasePowerCommand):
         self._execution_successful_flag.set()
 
 
-class PowerHssOff(BasePowerCommand):
+class PowerHssOff(_BasePowerCommand):
     def __init__(self):
         super().__init__("power hss off", [])
 
@@ -100,11 +105,11 @@ class PowerHssOff(BasePowerCommand):
             self._execution_successful_flag.clear()
 
 
-class PowerHss(BasePowerCommand):
+class PowerHss(_BasePowerCommand):
     def __init__(self):
         super().__init__("power hss", ["board", "switch"], True)
-        self.board: Optional[int] = None
-        self.switch: Optional[int] = None
+        self.board: _tp.Optional[int] = None
+        self.switch: _tp.Optional[int] = None
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg

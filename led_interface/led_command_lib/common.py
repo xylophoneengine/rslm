@@ -1,30 +1,33 @@
 """
     command command classes are defined here
+    Make sure that all definitions, which are not a command class, start with an undersco_re.
+    Name definitions with an underscore will be filtered out. This way using the dir()-function all
+    relevant classes can be attained programmatically.
 """
-import logging
-import re
-from time import sleep
-from typing import List, Optional
+import logging as _logging
+import re as _re
+import typing as _tp
+from time import sleep as _sleep
 
-from led_interface.led_command_lib import GenericCommand
+from led_interface.led_command_lib import GenericCommand as _GenericCommand
 
-logging.getLogger(__name__).addHandler(logging.NullHandler())
+_logging.getLogger(__name__).addHandler(_logging.NullHandler())
 
-CONFIG_SECTION_ID: str = "COMMON"
+_CONFIG_SECTION_ID: str = "COMMON"
 
 
-class BaseCommonCommand(GenericCommand):
+class _BaseCommonCommand(_GenericCommand):
     def __init__(
         self,
         base_command: str,
-        ordered_param_name_list: List[str] = [],
+        ordered_param_name_list: _tp.List[str] = [],
         needs_gamemode: bool = False,
     ):
         super().__init__(base_command, ordered_param_name_list, needs_gamemode)
-        self._config_section_name = CONFIG_SECTION_ID
+        self._config_section_name = _CONFIG_SECTION_ID
 
 
-class Info(BaseCommonCommand):
+class Info(_BaseCommonCommand):
     """
     python wrapper for the 'info' command
     'info' command returns the software revision
@@ -44,7 +47,7 @@ class Info(BaseCommonCommand):
         super().__init__("info", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
-        match = re.search(
+        match = _re.search(
             r"(?P<major>\d+)(?:\.(?P<minor>\d+))(?:\.(?P<patch>\d+))(?:(?P<simu>-simulation))?",
             # "Software version: <major>.<minor>.<patch>[-simulation]""
             msg,
@@ -69,7 +72,7 @@ class Info(BaseCommonCommand):
         self._execution_successful_flag.set()
 
 
-class Restart(BaseCommonCommand):
+class Restart(_BaseCommonCommand):
     """
     python wrapper for the 'restart' command
     'restart' resets and reboots HW. All HW-outputs are switched off.
@@ -79,13 +82,13 @@ class Restart(BaseCommonCommand):
         super().__init__("restart", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
-        sleep(secs=2)
+        _sleep(secs=2)
         self._hw_return_val = None
         self._hw_return_val_dict = None
         self._execution_successful_flag.set()
 
 
-class Stop(BaseCommonCommand):
+class Stop(_BaseCommonCommand):
     """
     python wrapper for the 'stop' command
     'stop' turns all VLED-voltages off and deactivates all LED-drivers
@@ -101,7 +104,7 @@ class Stop(BaseCommonCommand):
         self._execution_successful_flag.set()
 
 
-class StatusLed(BaseCommonCommand):
+class StatusLed(_BaseCommonCommand):
     """
     python wrapper for the 'statusled test' command
     'statusled test' turns all LEDs on for 2 seconds.
@@ -120,7 +123,7 @@ class StatusLed(BaseCommonCommand):
         self._execution_successful_flag.set()
 
 
-class GameModeStatus(BaseCommonCommand):
+class GameModeStatus(_BaseCommonCommand):
     """
     python wrapper for the 'gamemode' status command.
     returns if device access is currently privileged.
@@ -138,7 +141,7 @@ class GameModeStatus(BaseCommonCommand):
         super().__init__(base_command="gamemode", ordered_param_name_list=[])
 
     def _parse_cmd_result(self, msg: str) -> None:
-        match = re.search(
+        match = _re.search(
             r"current gamemode: (?P<status>\d+)",
             # "current gamemode: <number>"
             msg,
@@ -152,7 +155,7 @@ class GameModeStatus(BaseCommonCommand):
         self._execution_successful_flag.set()
 
 
-class GameMode(BaseCommonCommand):
+class GameMode(_BaseCommonCommand):
     """
     python wrapper for the 'gamemode' command
     'gamemode 0' exit privileged mode
@@ -161,7 +164,7 @@ class GameMode(BaseCommonCommand):
 
     def __init__(self):
         super().__init__("gamemode", ["enter_gamemode"])
-        self.enter_gamemode: Optional[bool] = None
+        self.enter_gamemode: _tp.Optional[bool] = None
 
     def to_str(self):
         """Overrides GenericCommand.to_str()
@@ -177,7 +180,7 @@ class GameMode(BaseCommonCommand):
         self._execution_successful_flag.set()
 
 
-class Memory(BaseCommonCommand):
+class Memory(_BaseCommonCommand):
     """
     This class wraps the 'memory' command, which returns the current memory usage of the board.
 
@@ -199,7 +202,7 @@ class Memory(BaseCommonCommand):
         assert msg
         self._hw_return_val = msg
 
-        match: Optional[re.Match] = re.search(
+        match: _tp.Optional[_re.Match] = _re.search(
             pattern=r"Total heap space:\s+(?P<total>\d+)\s+Free heap space:\s+(?P<free>\d+)\s+Lowest free heap space:\s+(?P<lowest>\d+)",
             string=msg,
         )
