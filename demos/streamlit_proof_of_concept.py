@@ -1,22 +1,27 @@
+import logging
 import os
 import sys
-import logging
 import time
 from time import sleep
-import streamlit as st
 from typing import List, Optional, Union
+
+import streamlit as st
 from streamlit_server_state import (
-    server_state,
     force_rerun_bound_sessions,
+    server_state,
     server_state_lock,
 )
 
 sys.path.append(os.getcwd())
 try:
-    from led_interface import BaseHardwareSimulatorClass
-    from led_interface.led_command_lib import GenericCommand, CommandBuilder
+    from led_interface import (
+        BaseHardwareSimulatorClass,
+        CmdExecutor,
+        LedControl,
+        hw_response_simulator,
+    )
+    from led_interface.led_command_lib import CommandBuilder, GenericCommand
     from led_interface.led_command_lib.fake_test_lib import FakeCommand
-    from led_interface import CmdExecutor, LedControl, hw_response_simulator
 except ImportError:
     sys.exit(-1)
 
@@ -64,7 +69,7 @@ def start_processor() -> None:
     with server_state_lock["background_thread"]:
         sleep(0.5)
         p: CmdExecutor = server_state["background_thread"]
-        if not p.running:
+        if not p.is_running():
             with st.spinner("Starting processor"):
                 p.start_processing_thread()
                 sleep(1)
@@ -77,7 +82,7 @@ def stop_processor() -> None:
     with server_state_lock["background_thread"]:
         sleep(0.5)
         p: CmdExecutor = server_state["background_thread"]
-        if p.running:
+        if p.is_running():
             with st.spinner("Shutting down processor"):
                 p.stop_processing_thread()
                 sleep(0.5)
@@ -115,7 +120,7 @@ def print_cmd_result(
 def main_streamlit():
     # st.text(str(list(server_state)))
     st.title("Proof Of Concept")
-    if get_processor().running:
+    if get_processor().is_running():
         if st.button("Stop"):
             stop_processor()
         if st.button("Submit Batch Task"):

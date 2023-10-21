@@ -2,8 +2,6 @@ import logging
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
-LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
-LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
 
 try:

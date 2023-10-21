@@ -1,0 +1,48 @@
+import flet as flt
+
+from led_interface_gui.components import Playlist
+
+
+def _main(page: flt.Page) -> None:
+    # page.scroll = flt.ScrollMode.ALWAYS
+
+    page.window_min_height = page.window_height = 500
+
+    top_bar: flt.Control = flt.Row(
+        expand=True,
+        tight=True,
+        height=0.2 * page.window_height,  # type: ignore due to incorrect typing in source
+        controls=[flt.Markdown(value="# MY HEADER AND NAVBAR GO HERE")],
+    )
+
+    left_side: flt.Control = flt.Column(
+        expand=True,
+        tight=True,
+        scroll=flt.ScrollMode.ADAPTIVE,
+        height=page.window_height,
+        controls=[flt.Markdown(value="## Hello World! :)"), Playlist(page=page)],
+    )
+    right_side: flt.Control = flt.Column(
+        expand=True,
+        scroll=None,
+        height=page.window_height,
+        controls=[
+            flt.Markdown(value="## Goodnight World! :)"),
+            # flt.Column(expand=True, controls=[flt.Container(expand=True)]),
+            # flt.Markdown(value="## Goodnight World! :)"),
+        ],
+    )
+
+    def page_resize(e: flt.ControlEvent):
+        top_bar.height = e.page.window_height * 0.2
+        left_side.height = right_side.height = e.page.window_height * 0.8
+        e.page.update()
+
+    page.on_resize = page_resize
+
+    page.add(top_bar)
+    page.add(flt.Row(controls=[left_side, flt.VerticalDivider(), right_side]))
+
+
+def start_gui() -> None:
+    flt.app(target=_main)

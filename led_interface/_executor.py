@@ -20,12 +20,20 @@ LOGGER = logging.getLogger(__name__)
 LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
 LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
-# this constant is the section name in which the hardware configuration is stored
-# take a look at the default toml file for more information
+
 HARDWARE_CONFIG_SECTION: str = "HARDWARE_INFO"
+"""this constant is the section name in which the hardware configuration is stored
+take a look at the default toml file for more information
+"""
 
 
 class CmdExecutor:
+    """The ```CmdExecutor``` handles the execution of ```GenericCommands``` on the LED hardware.
+    Basically it is a thread with an input queue and awaits elements to execute.
+    To adapt this class to other hardware setups exchange the interfacing
+    class and execution callable.
+    """
+
     def __init__(
         self,
         hw_interface: Optional[BaseHardwareSimulatorClass] = None,
@@ -33,7 +41,26 @@ class CmdExecutor:
         daemon_mode: bool = False,
         config_file: str = "./hw_config.toml",
     ):
+        """CmdExecutor constructor
+        # Parmaters:
+        hw_interface:
+            class which interfaces with the LED hardware. If None, ```HWInterface``` is used.
+
+        hw_response_callable:
+            a callable that takes a ```BaseHardwareSimulatorClass```, commands,
+            and, an integer as input to execute passed ```GenericCommand```s.
+
+        daemon_mode:
+            a boolean flag. If ```True``` threads are started as deamon.
+
+        config_file:
+            path to the hardware configuration toml file as string
+        """
         if not isfile(config_file):
+            """abort if no config was passed.
+            creates a default config file in the current working directory before exiting.
+            """
+
             LOGGER.critical("The config file '%s' does not exist.", config_file)
             LOGGER.critical(
                 "A default config will be created in the current working directory.",
@@ -49,6 +76,7 @@ class CmdExecutor:
             sys.exit(-1)
 
         GenericCommand.read_config(config_path=config_file)
+
         self.hw: BaseHardwareSimulatorClass = (
             hw_interface
             if hw_interface
@@ -58,28 +86,54 @@ class CmdExecutor:
                 ]
             )
         )
-        self.hw_response_callable: Callable = (
+        """the LED hardware low-level-ish interfacing class.
+        Take a look at ```HWInterface``` for the default implementation
+        """
+
+        self.__hw_response_callable: Callable = (
             hw_response_callable if hw_response_callable else execute_command
         )
+        """interfacing function used to execute ```GenericCommand```s."""
+
         self.input_queue: Queue[Union[GenericCommand, List[GenericCommand]]] = Queue()
+        """the Queue where commands to be executed are placed into"""
+
         # self.output_queue: Queue[GenericCommand] = Queue()
-        self.thread: Optional[threading.Thread] = None
-        self.running: bool = False
-        self.processing_done: threading.Event = threading.Event()
-        self.is_deamon: bool = daemon_mode
+        self.__thread: Optional[threading.Thread] = None
+        """the thread which handles execution of elements in the Queue"""
+
+        self.__running: bool = False
+        """boolean flag indicating if the ```CmdExecutor``` is considered running"""
+
+        self.__processing_done: threading.Event = threading.Event()
+        """used internally by the execution thread to indicate
+        if endless processing loop has been exited"""
+
+        self.__is_deamon: bool = daemon_mode
+        """boolean flag indicating if threads shall be started in daemon mode"""
 
     def __process_generic_command(self, cmd: GenericCommand) -> None:
+        """command handling the execution of a single ```GenericCommand```.
+        # Parameters:
+        cmd:
+            the ```GenericCommand```to execute
+
+        # Raises:
+            * forwards all raised exceptions to caller.
+        """
         if LOGGER_INFO_ENABLED:
             LOGGER.info("Now processing command %s: '%s'", cmd.uuid, str(cmd))
         try:
-            self.hw_response_callable(self.hw, cmd)
+            self.__hw_response_callable(self.hw, cmd)
         except KeyboardInterrupt as _k:
             raise _k
         except Exception as e:
             raise e
 
-    def __process_generic_commands(self) -> None:
-        def __single(_cmd: GenericCommand):
+    def __generic_command_processing_loop(self) -> None:
+        """this method implements the command execution loop which is run in a seperate thread"""
+
+        def __execute_single_command(_cmd: GenericCommand):
             if _cmd.timed_out.is_set():  # TODO implement timeout behaviour
                 return
             if SIGINT_RECEIVED.is_set():
@@ -92,21 +146,21 @@ class CmdExecutor:
             except KeyboardInterrupt as _k:
                 raise _k
 
-        def __multiple(_cmds: List[GenericCommand]):
+        def __execute_multiple_commands(_cmds: List[GenericCommand]):
             for _cmd in _cmds:
                 if SIGINT_RECEIVED.is_set():
                     LOGGER.critical("Received SIGINT. Now terminating.")
                     return
                 if isinstance(_cmd, GenericCommand):
-                    __single(_cmd)
+                    __execute_single_command(_cmd)
                 elif isinstance(_cmd, list):
-                    __multiple(_cmd)
+                    __execute_multiple_commands(_cmd)
                 else:
                     raise TypeError(
                         "Only GenericCommands and List[GenericCommand] are supported."
                     )
 
-        while self.running:
+        while self.__running:
             # if not self.input_queue.empty():
             try:
                 cmd: Union[GenericCommand, List[GenericCommand]] = self.input_queue.get(
@@ -114,9 +168,9 @@ class CmdExecutor:
                 )
                 # TODO implement proper timeout behaviour
                 if isinstance(cmd, GenericCommand):
-                    __single(cmd)
+                    __execute_single_command(cmd)
                 elif isinstance(cmd, list):
-                    __multiple(cmd)
+                    __execute_multiple_commands(cmd)
                 else:
                     raise TypeError(
                         "Only GenericCommands and List[GenericCommand] are supported."
@@ -125,24 +179,28 @@ class CmdExecutor:
                 pass
             except KeyboardInterrupt as _k:
                 LOGGER.error("Encountered KeyboardInterrupt. Now shutting down.")
-                self.running = False
-                self.processing_done.set()
+                self.__running = False
+                self.__processing_done.set()
                 self.stop_processing_thread()
                 raise _k
             except Exception as _e:
                 LOGGER.exception("Encountered unexpected Exception. Now shutting down.")
-                self.running = False
-                self.processing_done.set()
+                self.__running = False
+                self.__processing_done.set()
                 self.stop_processing_thread()
                 raise _e
-        self.processing_done.set()
+        self.__processing_done.set()
 
     def start_processing_thread(self) -> None:
+        """this method starts the thread which handles the execution of ```GenericCommand```s."""
         try:
-            self.running = True
-            self.thread = threading.Thread(target=self.__process_generic_commands)
-            self.thread.setDaemon(self.is_deamon)
-            self.thread.start()
+            self.__running = True
+            self.__processing_done.clear()
+            self.__thread = threading.Thread(
+                target=self.__generic_command_processing_loop
+            )
+            self.__thread.setDaemon(self.__is_deamon)
+            self.__thread.start()
         except KeyboardInterrupt as _k:
             LOGGER.error("Encountered KeyboardInterrupt. Now shutting down.")
             raise _k
@@ -152,45 +210,62 @@ class CmdExecutor:
             raise _e
 
     def stop_processing_thread(self) -> None:
-        """
-        waits for thread to join and cleans up.
+        """stops the execution thread by waiting for the current execution to complete,
+        flushing all Queue content and joining the thread.
         """
         try:
             if LOGGER_DEBUG_ENABLED:
                 LOGGER.debug("Killing CommandExecutor in 2 seconds")
             sleep(2)
             self.hw.close_port()
-            if self.is_deamon or self.running is False:
+            if self.__is_deamon or self.__running is False:
                 return
             if LOGGER_DEBUG_ENABLED:
                 LOGGER.debug("Now killing CommandExecutor")
 
-            self.running = False
+            self.__running = False
             # wait for last cmd to finish processing
-            self.processing_done.wait()
-            if self.thread:
-                self.thread.join()
-                self.thread = None
+            self.__processing_done.wait()
+            if self.__thread:
+                self.__thread.join()
+                self.__thread = None
             # flush input queue
             self.input_queue = Queue()
         except KeyboardInterrupt as _k:
             LOGGER.critical("Encountered KeyboardInterrupt during shutdown.")
             LOGGER.critical("Proceeding to shutdown safely.")
-            self.running = False
-            self.processing_done.set()
-            if self.thread:
-                self.thread.join()
-                self.thread = None
+            self.__running = False
+            self.__processing_done.set()
+            if self.__thread:
+                self.__thread.join()
+                self.__thread = None
             self.input_queue = Queue()
             raise _k
         except Exception as _e:
             LOGGER.exception("Encountered unexpected Exception.")
             raise _e
 
+    def is_running(self) -> bool:
+        """returns True if the ```CmdExecutor``` is running."""
+        return True if self.__running else False
+
 
 def _execute_command(
     processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 ) -> None:
+    """helper method which simplifies the execution
+    of ```GenericCommand```s using a ```CommandExecutor```.
+    # Parameters:
+    processor:
+        the ```CmdExecutor``` to use when executing a ```GenericCommand```.
+
+    cmd:
+        a single or a recursive sequence of ```GenericCommand```s to execute
+
+    # Raises:
+        all raised Exceptions are forwarded to the caller.
+    """
+
     def __single(cmd: GenericCommand):
         with cmd.lock:
             processor.input_queue.put(cmd)
@@ -261,7 +336,7 @@ class CommandPlayer:
     This class is to be used in combination with a ```CmdExecutor``` to execute ```GenericCommands```
     like songs in a playlist.
 
-    TODO: implement
+    TODO: document
     """
 
     def __init__(
