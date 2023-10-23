@@ -4,12 +4,14 @@ import flet as flt
 
 import led_interface.gui._resize_handler as GlobalResizeHandler
 from led_interface.gui.components import Playlist
+from led_interface.led_command_lib import configure_generic_commands
 
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
-def _main(page: flt.Page) -> None:
+def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+    configure_generic_commands(config_file=config_file)
     page.on_resize = GlobalResizeHandler.global_resize_handler
     # page.scroll = flt.ScrollMode.ALWAYS
 

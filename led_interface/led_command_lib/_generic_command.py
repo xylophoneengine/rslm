@@ -1,10 +1,11 @@
 import logging
+import sys
 import threading
 import types
 import uuid
 import xml.etree.ElementTree as ET
 from abc import ABCMeta, abstractmethod
-from os.path import abspath
+from os.path import abspath, isfile
 from typing import Any, Dict, List, Optional, Union
 
 import tomllib_python311 as tomllib
@@ -442,19 +443,27 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             serialized_param.set("type", self.__get_config()[param]["type"])
         return serialized_cmd
 
-    def __setattr__(self, attr: str, value: Any):
+    def __setattr__(self, attr: str, value: Any) -> None:
         if (
             not hasattr(self, "_python_obj_initialized")
             or not self._python_obj_initialized
-        ):
+        ):  # object is still being constructed. No type checking needed yet
             super().__setattr__(attr, value)
             return
         if attr in self.sorted_param_list:
-            cfg: Dict[str, Any] = self.__get_config()
-            assert self.__check_if_param_conforms_spec(attr, value, cfg[attr])
+            assert self.__check_if_param_conforms_spec(
+                param_name=attr,
+                param_value=value,
+                specifications_dict=self.get_attr_specs(attr=attr),
+            )
         super().__setattr__(attr, value)
 
-    def _reset(self):
+    def get_attr_specs(self, attr: str) -> Dict[str, Any]:
+        if attr not in self.sorted_param_list:
+            return {}
+        return self.__get_config()[attr]
+
+    def _reset(self) -> None:
         self.timed_out.clear()
         self._execution_successful_flag.clear()
         self._executed.clear()
@@ -481,3 +490,25 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
             raise AssertionError()
 
     __multiple(cmd)
+
+
+def configure_generic_commands(config_file: str) -> None:
+    if not isfile(config_file):
+        """abort if no config was passed.
+        creates a default config file in the current working directory before exiting.
+        """
+
+        LOGGER.critical("The config file '%s' does not exist.", config_file)
+        LOGGER.critical(
+            "A default config will be created in the current working directory.",
+            config_file,
+        )
+        with open("./hw_config.toml", "w") as default_config:
+            from led_interface._default_hw_config import DEFAULT_HW_CONFIG_TOML
+
+            default_config.write(DEFAULT_HW_CONFIG_TOML)
+        LOGGER.critical("Please review the generated config and restart this script.")
+        sys.exit(-1)
+
+    GenericCommand.read_config(config_path=config_file)
+    return

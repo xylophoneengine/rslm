@@ -1,7 +1,5 @@
 import logging
-import sys
 import threading
-from os.path import isfile
 from queue import Empty, Queue
 from time import perf_counter, sleep
 from typing import Callable, List, Optional, Sequence, Tuple, Union
@@ -13,7 +11,11 @@ from led_interface._hw_interface import (
     HWInterface,
     execute_command,
 )
-from led_interface.led_command_lib import GenericCommand, reset_execution_state
+from led_interface.led_command_lib import (
+    GenericCommand,
+    configure_generic_commands,
+    reset_execution_state,
+)
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -56,26 +58,28 @@ class CmdExecutor:
         config_file:
             path to the hardware configuration toml file as string
         """
-        if not isfile(config_file):
-            """abort if no config was passed.
-            creates a default config file in the current working directory before exiting.
-            """
+        # if not isfile(config_file):
+        #     """abort if no config was passed.
+        #     creates a default config file in the current working directory before exiting.
+        #     """
 
-            LOGGER.critical("The config file '%s' does not exist.", config_file)
-            LOGGER.critical(
-                "A default config will be created in the current working directory.",
-                config_file,
-            )
-            with open("./hw_config.toml", "w") as default_config:
-                from led_interface._default_hw_config import DEFAULT_HW_CONFIG_TOML
+        #     LOGGER.critical("The config file '%s' does not exist.", config_file)
+        #     LOGGER.critical(
+        #         "A default config will be created in the current working directory.",
+        #         config_file,
+        #     )
+        #     with open("./hw_config.toml", "w") as default_config:
+        #         from led_interface._default_hw_config import DEFAULT_HW_CONFIG_TOML
 
-                default_config.write(DEFAULT_HW_CONFIG_TOML)
-            LOGGER.critical(
-                "Please review the generated config and restart this script."
-            )
-            sys.exit(-1)
+        #         default_config.write(DEFAULT_HW_CONFIG_TOML)
+        #     LOGGER.critical(
+        #         "Please review the generated config and restart this script."
+        #     )
+        #     sys.exit(-1)
 
-        GenericCommand.read_config(config_path=config_file)
+        # GenericCommand.read_config(config_path=config_file)
+
+        configure_generic_commands(config_file=config_file)
 
         self.hw: BaseHardwareSimulatorClass = (
             hw_interface

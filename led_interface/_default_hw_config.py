@@ -143,6 +143,10 @@ DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
             type = "integer"
             valid_values = [0, 1000]
 
+        [API.LED.value]
+            # TODO: find out what this is. TODO: spec validation on init
+            type = "string"
+
     [API.POWER]
         custom_commands = []
 
@@ -166,6 +170,21 @@ DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
 
     [API.TEC]
         custom_commands = []
+
+        [API.TEC.board]
+            # describes the connector label of a connected LED
+            # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
+            type = "integer"
+            valid_values = [1, 4]
+        
+        [API.TEC.ch]
+            # LED channel as known by LED driver
+            type = "integer"
+            valid_values = ["1", "2"]
+
+        [API.TEC.temp]
+            # LED channel as known by LED driver
+            type = "integer"
 
     [API.FAKE]
         # a library with fake commands for testing purposes
