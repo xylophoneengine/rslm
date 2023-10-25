@@ -3,7 +3,10 @@ import logging
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 try:
-    from led_interface.gui._main import start_gui  # noqa: F401
+    from led_interface.gui._main import (  # noqa: F401
+        start_as_webserver,
+        start_gui_as_standalone,
+    )
 except ImportError as e:
     raise e
 

@@ -4,7 +4,11 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
 try:
-    from led_interface.gui import GlobalResizeHandler, start_gui  # noqa: F401
+    from led_interface.gui import (  # noqa: F401
+        GlobalResizeHandler,
+        start_as_webserver,
+        start_gui_as_standalone,
+    )
 except ImportError as e:
     raise e
 

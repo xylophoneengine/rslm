@@ -1,57 +1,108 @@
+import asyncio
 import logging
+from typing import Optional
 
 import flet as flt
+import flet_fastapi
+import uvicorn
+from fastapi import FastAPI
 
 import led_interface.gui._resize_handler as GlobalResizeHandler
 from led_interface.gui.components import Playlist
+from led_interface.gui.components._input_controls import IntegerInput
 from led_interface.led_command_lib import configure_generic_commands
 
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
-def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+    # TODO: implement proper page layout
     configure_generic_commands(config_file=config_file)
     page.on_resize = GlobalResizeHandler.global_resize_handler
-    # page.scroll = flt.ScrollMode.ALWAYS
-
-    # page.window_min_height = page.height = 500
 
     top_bar: flt.Control = flt.Row(
-        expand=True,
         tight=True,
-        height=0.2 * page.height,  # type: ignore due to incorrect typing in source
+        height=0.1 * page.height,  # type: ignore due to incorrect typing in source
         controls=[flt.Markdown(value="# MY HEADER AND NAVBAR GO HERE")],
     )
 
-    left_side: flt.Control = flt.Column(
-        expand=True,
-        tight=True,
+    right_side: flt.Control = flt.Column(
         scroll=flt.ScrollMode.ADAPTIVE,
-        height=page.height,
+        height=page.height * 0.9,
+        width=page.width * 0.49,
         controls=[flt.Markdown(value="## Hello World! :)"), Playlist(page=page)],
     )
-    right_side: flt.Control = flt.Column(
-        expand=True,
+
+    dut: flt.UserControl = IntegerInput(
+        default_val=4,
+        int_range=[0, 5],
+    )  # TODO: remove new component test stump
+
+    left_side: flt.Control = flt.Column(
         scroll=None,
-        height=page.height,
-        controls=[
-            flt.Markdown(value="## Goodnight World! :)"),
-            # flt.Column(expand=True, controls=[flt.Container(expand=True)]),
-            # flt.Markdown(value="## Goodnight World! :)"),
-        ],
+        height=page.height * 0.9,
+        width=page.width * 0.49,
+        controls=[flt.Markdown(value="## Goodnight World! :)"), dut],
     )
 
-    def page_resize(e: flt.ControlEvent):
-        top_bar.height = e.page.height * 0.2
-        left_side.height = right_side.height = e.page.height * 0.8
-        e.page.update()
+    async def page_resize(e: flt.ControlEvent) -> None:
+        top_bar.height = e.page.height * 0.1
+        left_side.height = right_side.height = e.page.height * 0.9
+        left_side.width = e.page.width * 0.49
+        right_side.width = e.page.width * 0.49
+        if dut:
+            dut.width = e.page.width * 0.48
 
-    GlobalResizeHandler.add_resize_handler("main_page_resizer", page_resize)
+        await top_bar.update_async()
+        await left_side.update_async()
+        await right_side.update_async()
+        if dut:
+            await dut.update_async()
 
-    page.add(top_bar)
-    page.add(flt.Row(controls=[left_side, flt.VerticalDivider(), right_side]))
+    GlobalResizeHandler.add_resize_handler(
+        event_id="main_page_resizer", handler=page_resize
+    )
+
+    await page.add_async(
+        flt.Column(
+            expand=True,
+            spacing=0,
+            alignment=flt.MainAxisAlignment.CENTER,
+            controls=[
+                top_bar,
+                flt.Row(
+                    spacing=0,
+                    expand=True,
+                    controls=[
+                        left_side,
+                        flt.VerticalDivider(
+                            width=10, color="white"
+                        ),  # TODO: remove color
+                        right_side,
+                    ],
+                ),
+            ],
+        )
+    )
 
 
-def start_gui() -> None:
-    flt.app(target=_main)
+def start_gui_as_standalone() -> None:
+    loop = asyncio.get_event_loop()
+    loop.run_until_complete(future=flt.app_async(target=_main))
+
+
+def start_as_webserver(host: Optional[str] = None, port: int = 8001) -> None:
+    app = FastAPI()
+
+    @app.get("/hello")
+    async def read_root():
+        return {"Hello": "World"}
+
+    flutter_app = flet_fastapi.app(_main)
+    app.mount("/", flutter_app)
+
+    if host:
+        uvicorn.run(app, host=host, port=port)
+    else:
+        uvicorn.run(app, port=port)
