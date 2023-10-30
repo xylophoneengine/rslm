@@ -180,7 +180,7 @@
         [API.TEC.ch]
             # LED channel as known by LED driver
             type = "integer"
-            valid_values = ["1", "2"]
+            valid_values = [1, 2]
 
         [API.TEC.temp]
             # LED channel as known by LED driver

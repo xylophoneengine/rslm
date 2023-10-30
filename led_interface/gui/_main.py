@@ -9,7 +9,12 @@ from fastapi import FastAPI
 
 import led_interface.gui._resize_handler as GlobalResizeHandler
 from led_interface.gui.components import Playlist
-from led_interface.gui.components._input_controls import IntegerInput
+from led_interface.gui.components._input_controls import (  # noqa: F401
+    BoolInput,
+    FloatInput,
+    IntegerInput,
+    StringInput,
+)
 from led_interface.led_command_lib import configure_generic_commands
 
 LOGGER = logging.getLogger("flet_core")
@@ -17,6 +22,7 @@ LOGGER.setLevel(logging.WARNING)
 
 
 async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+    GlobalResizeHandler._FLET_PAGE = page
     # TODO: implement proper page layout
     configure_generic_commands(config_file=config_file)
     page.on_resize = GlobalResizeHandler.global_resize_handler
@@ -31,13 +37,39 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
         scroll=flt.ScrollMode.ADAPTIVE,
         height=page.height * 0.9,
         width=page.width * 0.49,
-        controls=[flt.Markdown(value="## Hello World! :)"), Playlist(page=page)],
+        controls=[flt.Markdown(value="## Hello World! :)"), Playlist()],
     )
 
     dut: flt.UserControl = IntegerInput(
         default_val=4,
         int_range=[0, 5],
+        # valid_vals=[0, 4, 5],
+        description="Input ints here:",
+        tooltip="test",
     )  # TODO: remove new component test stump
+
+    # dut: flt.UserControl = FloatInput(
+    #     default_val=4,
+    #     # float_range=[0, 5],
+    #     # valid_vals=[0, 4, 5],
+    #     description="Input floats here:",
+    # )  # TODO: remove new component test stump
+
+    # dut: flt.UserControl = BoolInput(
+    #     default_val=True, tooltip="test", description="Boolean toggle:"
+    # )  # TODO: remove new component test stump
+
+    # dut: StringInput = StringInput(
+    #     default_val=None,
+    #     description="Input String here:",
+    #     valid_vals=["a", "b"],
+    #     tooltip="test",
+    # )
+
+    async def __on_dut_change(e: flt.ControlEvent) -> None:
+        print(dut.value)
+
+    dut.on_change = __on_dut_change
 
     left_side: flt.Control = flt.Column(
         scroll=None,
