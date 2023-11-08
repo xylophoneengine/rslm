@@ -386,7 +386,7 @@ class LedStatus(_BaseLedCommand):
 
             matches: _tp.List[_re.Match] = list(
                 _re.finditer(
-                    pattern=r"(?P<driver>Driver\s+\d+):\s+(?P<status>.*)\s+Bus:\s+(?P<bus>\d+),\s+address:\s+(?P<address>.*),\s+software version:\s+(?P<major>\d+).(?P<minor>\d+).(?P<patch>\d+)",
+                    pattern=r"(?P<driver>Driver\s+\d+):\s+(?P<status>.*)\s+Bus:\s+(?P<bus>\d+),\s+address:\s+(?P<address>.*),\s+software version:\s+(?P<major>\d+).(?P<minor>\d+).(?P<patch>\d+)",  # noqa: E501
                     string=board_info_str,
                 )
             )

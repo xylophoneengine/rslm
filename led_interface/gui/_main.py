@@ -22,6 +22,8 @@ LOGGER.setLevel(logging.WARNING)
 
 
 async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+    # page.theme: flt.Theme = flt.Theme(color_scheme_seed="black")
+    page.theme_mode = flt.ThemeMode.DARK
     GlobalResizeHandler._FLET_PAGE = page
     # TODO: implement proper page layout
     configure_generic_commands(config_file=config_file)

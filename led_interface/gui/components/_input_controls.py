@@ -26,22 +26,10 @@ async def execute_handler(handler: Callable, e: flt.ControlEvent) -> None:
         handler(e)
 
 
-# TODO: reimplement floats and integers
-class IntegerInput(flt.UserControl):
+class CustomFletControl(flt.UserControl):
     def __init__(
         self,
-        #
-        # IntegerInput-specific
-        #
-        default_val: int,
         tooltip: str,
-        int_range: Optional[List[int]] = None,
-        valid_vals: Optional[List[int]] = None,
-        on_change: Optional[Callable] = None,
-        description: Optional[str] = None,
-        #
-        # super()-specific
-        #
         ref: Optional[Ref] = None,
         key: Optional[str] = None,
         left: OptionalNumber = None,
@@ -98,14 +86,80 @@ class IntegerInput(flt.UserControl):
         self._async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
         self.tooltip: str = tooltip
+        self.value: Any
 
-        # if not self.width:
-        #             self.width = 0
 
-        # if valid_vals is None and int_range is None:
-        #     raise AssertionError(
-        #         "Please pass a sequence of valid values or integer bounds."
-        #     )
+# TODO: reimplement floats and integers
+class IntegerInput(CustomFletControl):
+    def __init__(
+        self,
+        #
+        # IntegerInput-specific
+        #
+        default_val: int,
+        tooltip: str,
+        int_range: Optional[List[int]] = None,
+        valid_vals: Optional[List[int]] = None,
+        on_change: Optional[Callable] = None,
+        description: Optional[str] = None,
+        #
+        # super()-specific
+        #
+        ref: Optional[Ref] = None,
+        key: Optional[str] = None,
+        left: OptionalNumber = None,
+        top: OptionalNumber = None,
+        right: OptionalNumber = None,
+        bottom: OptionalNumber = None,
+        height: OptionalNumber = None,
+        width: OptionalNumber = None,
+        expand: Union[None, bool, int] = None,
+        col: Optional[ResponsiveNumber] = None,
+        opacity: OptionalNumber = None,
+        rotate: RotateValue = None,
+        scale: ScaleValue = None,
+        offset: OffsetValue = None,
+        aspect_ratio: OptionalNumber = None,
+        animate_opacity: AnimationValue = None,
+        animate_size: AnimationValue = None,
+        animate_position: AnimationValue = None,
+        animate_rotation: AnimationValue = None,
+        animate_scale: AnimationValue = None,
+        animate_offset: AnimationValue = None,
+        on_animation_end=None,
+        visible: Optional[bool] = None,
+        disabled: Optional[bool] = None,
+        data: Any = None,
+    ):
+        super().__init__(
+            tooltip=tooltip,
+            ref=ref,
+            key=key,
+            width=width,
+            height=height,
+            left=left,
+            top=top,
+            right=right,
+            bottom=bottom,
+            expand=expand,
+            col=col,
+            opacity=opacity,
+            rotate=rotate,
+            scale=scale,
+            offset=offset,
+            aspect_ratio=aspect_ratio,
+            animate_opacity=animate_opacity,
+            animate_size=animate_size,
+            animate_position=animate_position,
+            animate_rotation=animate_rotation,
+            animate_scale=animate_scale,
+            animate_offset=animate_offset,
+            on_animation_end=on_animation_end,
+            visible=visible,
+            disabled=disabled,
+            data=data,
+        )
+
         if valid_vals and int_range:
             raise AssertionError(
                 "Please pass a sequence of valid values or integer bounds. Not both"
@@ -118,7 +172,6 @@ class IntegerInput(flt.UserControl):
         self.__valids: Optional[List[int]] = valid_vals
         self.value: Optional[int] = default_val
         self.on_change: Optional[Callable] = on_change
-
         self.description: Optional[str] = description
 
     def __int_slider(self) -> List[flt.Control]:
@@ -129,6 +182,7 @@ class IntegerInput(flt.UserControl):
             if self.page:
                 self.width = 0.85 * self.page.width
             else:
+                assert GlobalResizeHandler._FLET_PAGE is not None
                 self.width = 0.85 * GlobalResizeHandler._FLET_PAGE.width
 
         self.__slider: flt.Slider = flt.Slider(
@@ -253,30 +307,24 @@ class IntegerInput(flt.UserControl):
         else:
             handler: Callable = self.__int_unbounded_field
 
-        self.view = flt.Container(
+        self.__view = flt.Container(
             flt.Row(
-                # wrap=False,
                 controls=handler(),
-                # expand=True,
-                # spacing=0,
                 alignment=flt.MainAxisAlignment.CENTER,
             )
         )
-        # self.view = handler()[0]
 
-        if self.tooltip:
-            self.view = flt.Tooltip(message=self.tooltip, content=self.view)
+        self.__view = flt.Tooltip(message=self.tooltip, content=self.__view)
         if self.description:
-            self.view = flt.Column(
-                controls=[flt.Text(self.description), self.view],
+            self.__view = flt.Column(
+                controls=[flt.Text(self.description), self.__view],
                 alignment=flt.MainAxisAlignment.START,
             )
-        self.view = flt.Container(
+        self.__view = flt.Container(
             expand=True,
-            content=self.view,
-            # bgcolor=flt.colors.AMBER,
-            # border_radius=flt.border_radius.all(5),
+            content=self.__view,
         )
+        self.view = self.__view
         return self.view
 
     async def did_mount_async(self) -> None:
@@ -284,7 +332,6 @@ class IntegerInput(flt.UserControl):
             if self.width:
                 self.__slider.width = self.width * 0.845
                 self.__field.width = self.width * 0.145
-                # self.__field.width = self.width * 0.99
             await self.__slider.update_async()
             await self.__field.update_async()
 
@@ -318,7 +365,7 @@ class IntegerInput(flt.UserControl):
         return await super().will_unmount_async()
 
 
-class FloatInput(flt.UserControl):
+class FloatInput(CustomFletControl):
     def __init__(
         self,
         #
@@ -360,6 +407,7 @@ class FloatInput(flt.UserControl):
         data: Any = None,
     ):
         super().__init__(
+            tooltip=tooltip,
             ref=ref,
             key=key,
             width=width,
@@ -386,13 +434,6 @@ class FloatInput(flt.UserControl):
             disabled=disabled,
             data=data,
         )
-        self._async_lock = asyncio.Lock()
-        self.uuid: uuid.UUID = uuid.uuid4()
-        self.tooltip: str = tooltip
-
-        # if not self.width:
-        #             self.width = 0
-
         if valid_vals and float_range:
             raise AssertionError(
                 "Please pass a sequence of valid values or integer bounds. Not both"
@@ -554,7 +595,7 @@ class FloatInput(flt.UserControl):
         return await super().will_unmount_async()
 
 
-class BoolInput(flt.UserControl):
+class BoolInput(CustomFletControl):
     def __init__(
         self,
         #
@@ -594,6 +635,7 @@ class BoolInput(flt.UserControl):
         data: Any = None,
     ):
         super().__init__(
+            tooltip=tooltip,
             ref=ref,
             key=key,
             width=width,
@@ -620,19 +662,10 @@ class BoolInput(flt.UserControl):
             disabled=disabled,
             data=data,
         )
-        self._async_lock = asyncio.Lock()
-        self.uuid: uuid.UUID = uuid.uuid4()
-
-        self.tooltip: str = tooltip
-
         assert default_val is not None and isinstance(default_val, bool)
         self.default: int = default_val
         self.value: Optional[bool] = default_val
         self.on_change: Optional[Callable] = on_change
-
-        # if not self.width:
-        #             self.width = 0
-
         self.description: Optional[str] = description
 
     def build(self) -> flt.Control:
@@ -649,8 +682,7 @@ class BoolInput(flt.UserControl):
         self.__check.on_change = __update_val
         self.view = self.__check
 
-        if self.tooltip:
-            self.view = flt.Tooltip(message=self.tooltip, content=self.view)
+        self.view = flt.Tooltip(message=self.tooltip, content=self.view)
 
         if self.description:
             self.view = flt.Row(controls=[flt.Text(self.description), self.view])
@@ -670,7 +702,7 @@ class BoolInput(flt.UserControl):
         return await super().will_unmount_async()
 
 
-class StringInput(flt.UserControl):
+class StringInput(CustomFletControl):
     def __init__(
         self,
         #
@@ -711,6 +743,7 @@ class StringInput(flt.UserControl):
         data: Any = None,
     ):
         super().__init__(
+            tooltip=tooltip,
             ref=ref,
             key=key,
             width=width,
@@ -737,23 +770,16 @@ class StringInput(flt.UserControl):
             disabled=disabled,
             data=data,
         )
-        self._async_lock = asyncio.Lock()
-        self.uuid: uuid.UUID = uuid.uuid4()
-        self.tooltip: str = tooltip
-
-        # if not self.width:
-        #     self.width = 0
-
         if default_val:
             assert isinstance(default_val, str)
 
-        self.default: int = default_val
+        self.default: str = default_val
         self.__valids: Optional[List[int]] = valid_vals
 
         if self.__valids and default_val:
             assert default_val in self.__valids
 
-        self.value: Optional[int] = default_val
+        self.value: Optional[str] = default_val
         self.on_change: Optional[Callable] = on_change
         self.description: Optional[str] = description
 
@@ -784,7 +810,7 @@ class StringInput(flt.UserControl):
         async def __field_change(e: flt.ControlEvent) -> None:
             async with self._async_lock:
                 if not e.control.value:
-                    self.value = ""
+                    self.value = None
                 else:
                     self.value = e.control.value
             if self.on_change:
@@ -805,27 +831,20 @@ class StringInput(flt.UserControl):
     def build(self) -> flt.Control:
         self._view = self.__init_dropdown() if self.__valids else self.__init_field()
 
-        if self.tooltip:
-            self._view = flt.Tooltip(
-                message=self.tooltip,
-                content=self._view,
-                # width=500,
-                # height=200,
-            )
+        self._view = flt.Tooltip(
+            message=self.tooltip,
+            content=self._view,
+        )
 
         if self.description:
             self._view = flt.Column(
                 controls=[flt.Text(self.description), self._view],
-                expand=True
-                # width=500,
-                # height=200,
+                expand=True,
             )
 
         self.view = flt.Container(
             expand=True,
             content=self._view,
-            # bgcolor=flt.colors.AMBER,
-            # border_radius=flt.border_radius.all(5),
         )
         return self.view
 

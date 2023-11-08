@@ -13,8 +13,8 @@ from led_interface._hw_interface import (
 )
 from led_interface.led_command_lib import (
     GenericCommand,
+    cmd_carbon_copy,
     configure_generic_commands,
-    reset_execution_state,
 )
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -383,27 +383,27 @@ class CommandPlayer:
         """stores true if the player is currently running"""
 
     def __execute_cmd(self) -> None:
-        def __single_success(_cmd: GenericCommand) -> None:
-            try:
-                assert _cmd.execution_successful()
-            except AssertionError as e:
-                # TODO implement error handling
-                raise e
-
-        def __multiple_successes(
-            _cmd: Union[GenericCommand, List[GenericCommand]]
-        ) -> None:
-            if isinstance(_cmd, GenericCommand):
-                __single_success(_cmd)
-            elif isinstance(_cmd, list):
-                for _ in _cmd:
-                    __multiple_successes(_)
-            else:
-                raise AssertionError()
-
-        def __execution_failed(
+        def __check_if_execution_failed(
             _cmd: Union[GenericCommand, List[GenericCommand]]
         ) -> bool:
+            def __single_success(_cmd: GenericCommand) -> None:
+                try:
+                    assert _cmd.execution_successful()
+                except AssertionError as e:
+                    # TODO implement error handling
+                    raise e
+
+            def __multiple_successes(
+                _cmd: Union[GenericCommand, List[GenericCommand]]
+            ) -> None:
+                if isinstance(_cmd, GenericCommand):
+                    __single_success(_cmd)
+                elif isinstance(_cmd, list):
+                    for _ in _cmd:
+                        __multiple_successes(_)
+                else:
+                    raise AssertionError()
+
             try:
                 __multiple_successes(_cmd)
             except Exception as e:
@@ -414,11 +414,11 @@ class CommandPlayer:
         def __execute(
             _player: CmdExecutor, _cmd: Union[GenericCommand, List[GenericCommand]]
         ) -> bool:
-            reset_execution_state(
+            cmd_copy = cmd_carbon_copy(
                 _cmd
             )  # reset object if it was already previously executed
-            _execute_command(_player, _cmd)
-            return __execution_failed(_cmd)
+            _execute_command(_player, cmd_copy)
+            return __check_if_execution_failed(cmd_copy)
 
         failure_status: bool = __execute(self.player, self.next_track)
 

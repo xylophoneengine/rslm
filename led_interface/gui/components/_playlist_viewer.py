@@ -14,6 +14,7 @@ import led_interface.led_command_lib.power as _power_commands
 import led_interface.led_command_lib.tec as _tec_commands
 from led_interface.gui.components._input_controls import (
     BoolInput,
+    CustomFletControl,
     FloatInput,
     IntegerInput,
     StringInput,
@@ -41,7 +42,7 @@ COMMAND_LIBS: Dict[str, ModuleType] = {
 }
 
 MACRO_SELECTOR_LABEL: str = "Custom Macro"
-Track = TypeVar("Track")
+DraggableTrack = TypeVar("DraggableTrack")
 
 
 BORDER_COLOR = flt.colors.WHITE70
@@ -51,7 +52,7 @@ LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
-def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserControl:
+def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         str_input: StringInput = StringInput(
             default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0],
@@ -67,14 +68,10 @@ def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserCont
             tooltip=f"Choose a value for the '{_attr}' attribute.",
             # width=width,
         )
-
-    # str_input = flt.Text(f"Choose a value for the '{_attr}' attribute:")
-    # str_input.uuid = uuid.uuid4()
-
     return str_input
 
 
-def _int_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserControl:
+def _int_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded int input
         return IntegerInput(
@@ -92,7 +89,7 @@ def _int_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserControl
         )
 
 
-def _float_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserControl:
+def _float_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded float input
         return FloatInput(
@@ -104,12 +101,13 @@ def _float_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserContr
     else:
         # unbounded float input
         return FloatInput(
+            default_val=0.0,
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Choose a value for the '{_attr}' attribute.",
         )
 
 
-def _bool_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserControl:
+def _bool_input_field(_attr: str) -> CustomFletControl:
     return BoolInput(
         default_val=False,
         description=f"Choose a value for the '{_attr}' attribute:",
@@ -120,7 +118,6 @@ def _bool_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> flt.UserContro
 class GenericCommandConfigurator(flt.UserControl):
     def __init__(
         self,
-        # page: flt.Page,
         cmd: Optional[GenericCommand] = None,
     ) -> None:
         super().__init__()
@@ -128,42 +125,45 @@ class GenericCommandConfigurator(flt.UserControl):
         self.uuid: uuid.UUID = uuid.uuid4()
         self.cmd: Optional[GenericCommand] = cmd
         self.resize_handlers: Dict[Union[str, uuid.UUID], Callable] = {}
+        self.attr_to_ctrl_dict: Dict[str, CustomFletControl] = {}
 
     async def is_valid(self) -> bool:
         async with self.__async_lock:
-            try:
-                assert self.cmd
-                assert isinstance(self.cmd, GenericCommand)
-                self.cmd.is_valid()
-                return True
-            except AssertionError:
-                pass
-            return False
+            if not self.cmd:
+                return False
+            is_valid: bool = True
+            for attr in self.cmd.sorted_param_list:
+                ctrl: CustomFletControl = self.attr_to_ctrl_dict[attr]
+                try:
+                    assert hasattr(ctrl, "value")
+                    assert ctrl.value is not None
+                    self.cmd.__setattr__(attr=attr, value=ctrl.value)
+                except AssertionError:
+                    pass
+        return is_valid
 
-    def __build_controls(self) -> List[flt.UserControl]:
+    def __build_controls(self) -> List[CustomFletControl]:
         if not self.cmd:
             return []
 
-        _return: List[flt.UserControl] = []
+        _return: List[CustomFletControl] = []
         for attr in self.cmd.sorted_param_list:
             attr_specs: Dict[str, Any] = self.cmd.get_attr_specs(attr=attr)
-            print(attr, attr_specs[API_CONFIG_PARAM_TYPE_ID])
+
             if attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_STRING_ID:
-                _input_ctrl: flt.UserControl = _string_input_field(
+                _input_ctrl: CustomFletControl = _string_input_field(
                     _attr=attr, _attr_specs=attr_specs
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_INT_ID:
-                _input_ctrl: flt.UserControl = _int_input_field(
+                _input_ctrl: CustomFletControl = _int_input_field(
                     _attr=attr, _attr_specs=attr_specs
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_FLOAT_ID:
-                _input_ctrl: flt.UserControl = _float_input_field(
+                _input_ctrl: CustomFletControl = _float_input_field(
                     _attr=attr, _attr_specs=attr_specs
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_BOOL_ID:
-                _input_ctrl: flt.UserControl = _bool_input_field(
-                    _attr=attr, _attr_specs=attr_specs
-                )
+                _input_ctrl: CustomFletControl = _bool_input_field(_attr=attr)
             else:
                 raise ValueError(
                     f'unexpected attribute type: "{attr_specs[API_CONFIG_PARAM_TYPE_ID]}" for attribute "{attr}"'
@@ -178,27 +178,21 @@ class GenericCommandConfigurator(flt.UserControl):
                 return await e.page.update_async()
 
             self.resize_handlers[_input_ctrl.uuid] = __resize_ctrl
+            self.attr_to_ctrl_dict[attr] = _input_ctrl
             _return.append(_input_ctrl)
-        print(_return)
         return _return
 
     def build(self):
-        # if not self.width:
-        #     self.width = 200
-
-        __input_controls: List[flt.Control] = self.__build_controls()
+        __input_controls: List[CustomFletControl] = self.__build_controls()
         self._col: flt.Column = flt.Column(
             alignment=flt.MainAxisAlignment.CENTER,
-            controls=__input_controls,
+            controls=__input_controls,  # type: ignore
             spacing=15,
             scroll=flt.ScrollMode.AUTO,
-            # expand=True,
-            # wrap=True,
             width=self.width,
             height=self.height,
         )
         self.view = self._col
-        # self.view = flt.Row(controls=[self._col], expand=True)
         return self.view
 
     async def _resize(self, e: flt.ControlEvent) -> None:
@@ -216,10 +210,14 @@ class GenericCommandConfigurator(flt.UserControl):
         return await super().did_mount_async()
 
     async def will_unmount_async(self) -> None:
-        if self._col.controls:
-            for ctrl in self._col.controls:
-                del self.resize_handlers[ctrl.uuid]
-            self._col.controls = None
+        async with self.__async_lock:
+            if self._col.controls:
+                for ctrl in self._col.controls:
+                    assert isinstance(ctrl, CustomFletControl)
+                    del self.resize_handlers[ctrl.uuid]
+                # for attr in self.attr_to_ctrl_dict:
+                #     del self.attr_to_ctrl_dict[attr]
+                self._col.controls = None
         GlobalResizeHandler.remove_resize_handler(self.uuid)
         return await super().will_unmount_async()
 
@@ -234,6 +232,7 @@ class CreateGenericCommandDialog(flt.UserControl):
     async def __on_cmd_type_selection(self, e: flt.ControlEvent) -> None:
         assert e.control
         assert isinstance(e.control, flt.Dropdown)
+        _page: flt.Page = self.page if self.page else e.page
 
         if not e.control.value:
             return
@@ -248,16 +247,16 @@ class CreateGenericCommandDialog(flt.UserControl):
 
             async def close_banner(e: flt.ControlEvent) -> None:
                 alert.open = False
-                await self.page.update_async()
+                await _page.update_async()
 
             alert: flt.AlertDialog = flt.AlertDialog(
                 modal=True,
                 content=flt.Text("Not Implemented. TODO: Implement"),
                 actions=[flt.TextButton("Dismiss", on_click=close_banner)],
             )
-            self.page.dialog = alert
+            _page.dialog = alert
             alert.open = True
-            return await self.page.update_async()
+            return await _page.update_async()
 
         if self.cmd_configurator:
             async with self.__async_lock:
@@ -269,7 +268,7 @@ class CreateGenericCommandDialog(flt.UserControl):
                 await self.view.update_async()
 
             await self.view.update_async()
-            await e.page.update_async()
+            await _page.update_async()
 
         _options: List[flt.dropdown.Option] = []
 
@@ -287,6 +286,7 @@ class CreateGenericCommandDialog(flt.UserControl):
         return await self.cmd_selector.focus_async()
 
     async def __on_cmd_selection(self, e: flt.ControlEvent) -> None:
+        _page: flt.Page = self.page if self.page else e.page
         async with self.__async_lock:
             assert self.type_selector.value
             cmd: GenericCommand = getattr(
@@ -294,9 +294,9 @@ class CreateGenericCommandDialog(flt.UserControl):
                 e.control.value,
             )()
             self.output = cmd
-            self.cmd_configurator: GenericCommandConfigurator = (
-                GenericCommandConfigurator(cmd=cmd)
-            )
+            self.cmd_configurator: Optional[
+                GenericCommandConfigurator
+            ] = GenericCommandConfigurator(cmd=cmd)
             self.cmd_configurator_container.content = self.cmd_configurator
             # self.view.controls.append(self.cmd_configurator)
 
@@ -304,8 +304,8 @@ class CreateGenericCommandDialog(flt.UserControl):
         await self.view.update_async()
         await self.update_async()
         # await self.cmd_configurator.set_visibility(True)  # , width=self.width)
-        await self.page.update_async()
-        return await e.page.update_async()
+        await _page.update_async()
+        # return await e.page.update_async()
 
     def build(self) -> flt.Column:
         self.cmd_configurator: Optional[GenericCommandConfigurator] = None
@@ -339,7 +339,7 @@ class CreateGenericCommandDialog(flt.UserControl):
                     controls=[
                         self.type_selector,
                     ],
-                    wrap=1,
+                    wrap=True,
                     # expand=True,
                     alignment=flt.MainAxisAlignment.CENTER,
                 ),
@@ -347,14 +347,11 @@ class CreateGenericCommandDialog(flt.UserControl):
                     controls=[
                         self.cmd_selector,
                     ],
-                    wrap=1,
+                    wrap=True,
                     # expand=True,
                     alignment=flt.MainAxisAlignment.CENTER,
                 ),
-            ],
-            # wrap=1,
-            # # expand=True,
-            # alignment=flt.MainAxisAlignment.CENTER,
+            ],  # type: ignore
         )
 
         self.type_selector.on_change = self.__on_cmd_type_selection
@@ -421,6 +418,48 @@ class CreateGenericCommandDialog(flt.UserControl):
             await self.cmd_configurator.will_unmount_async()
         await super().will_unmount_async()
 
+    async def output_is_valid(self) -> bool:
+        async with self.__async_lock:
+            if not self.output:
+                return False
+            try:
+                self.output.is_valid()
+            except AssertionError:
+                # LOGGER.exception(_e)  # TODO: fix this....
+                # LOGGER.exception(self.output)
+                return False
+            return True
+
+    async def configure_output(self) -> bool:
+        """reads the the values from the configuration form stored in self.cmd_configurator
+        and configures the GenericCommand stored in self.output.
+        returns False if errors occur while doing so.
+        TODO: Implement highlighting of form with malformed input
+        """
+        if not self.cmd_configurator:
+            return False
+        async with self.__async_lock:
+            malformed_params: List[str] = []
+            for param, ctrl in self.cmd_configurator.attr_to_ctrl_dict.items():
+                try:
+                    self.output.__setattr__(param, ctrl.value)
+                except AssertionError:
+                    malformed_params.append(param)
+            for malformed_param in malformed_params:
+                ctrl: CustomFletControl = self.cmd_configurator.attr_to_ctrl_dict[
+                    malformed_param
+                ]
+                ctrl.view.border = flt.border.all(10, flt.colors.RED)
+                # ctrl.view.bgcolor = flt.colors.RED
+                # ctrl.view.padding = 50
+                await ctrl.update_async()
+            if malformed_params:
+                await self.cmd_configurator.update_async()
+                await self.update_async()
+                await self.page.update_async()
+                return False
+        return True
+
 
 class Playlist(flt.UserControl):
     def __init__(self, group: str = DEFAULT_GROUP_ID) -> None:
@@ -477,44 +516,53 @@ class Playlist(flt.UserControl):
         return self.view
 
     async def __add_track_dialog_close(self, e: flt.ControlEvent) -> None:
+        _page: flt.Page = self.page if self.page else e.page
         self.cmd_creator = None
-        self.page.splash = None
+        _page.splash = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         await self.update_async()
-        if self.page.floating_action_button:
-            self.page.floating_action_button.visible = True
-        await self.page.update_async()
+        if _page.floating_action_button:
+            _page.floating_action_button.visible = True
+        await _page.update_async()
 
     async def __add_track_dialog_apply(self, e: flt.ControlEvent) -> None:
-        if self.cmd_creator.output:
+        assert self.cmd_creator
+
+        if not self.cmd_creator.output:
+
+            async def close_alert(_e: flt.ControlEvent) -> None:
+                _alert.open = False
+                await _e.page.update_async()
+
+            _alert: flt.AlertDialog = flt.AlertDialog(
+                title=flt.Text("Please choose an item to add."),
+                modal=False,
+                open=True,
+                actions_alignment=flt.MainAxisAlignment.END,
+                actions=[
+                    flt.ElevatedButton(
+                        text="Dismiss.",
+                        color=flt.colors.WHITE,
+                        bgcolor=flt.colors.RED,
+                        icon=flt.icons.CANCEL_OUTLINED,
+                        on_click=close_alert,
+                    )
+                ],
+            )
+
+            e.page.dialog = _alert
+            await e.page.update_async()
+            return
+
+        await self.cmd_creator.configure_output()
+        if await self.cmd_creator.output_is_valid():
             await self.add_item(item=self.cmd_creator.output)
             return await self.__add_track_dialog_close(e=e)
-
-        async def close_alert(_e: flt.ControlEvent) -> None:
-            _alert.open = False
-            await _e.page.update_async()
-
-        _alert: flt.AlertDialog = flt.AlertDialog(
-            title=flt.Text("Please choose an item to add."),
-            modal=False,
-            open=True,
-            actions_alignment=flt.MainAxisAlignment.END,
-            actions=[
-                flt.ElevatedButton(
-                    text="Dismiss.",
-                    color=flt.colors.WHITE,
-                    bgcolor=flt.colors.RED,
-                    icon=flt.icons.CANCEL_OUTLINED,
-                    on_click=close_alert,
-                )
-            ],
-        )
-
-        e.page.dialog = _alert
         await e.page.update_async()
-        return
 
-    async def __open_add_track_dialog(self, e: flt.ControlEvent) -> None:
+    async def _open_add_track_dialog(self, e: flt.ControlEvent) -> None:
+        _page: flt.Page = self.page if self.page else e.page
+
         async def resize(e: flt.ControlEvent) -> None:
             self.splash.height = 0.95 * e.page.height
             self.splash.width = 0.95 * e.page.width
@@ -541,12 +589,12 @@ class Playlist(flt.UserControl):
             content=self.cmd_creator,
         )
 
-        self._dialog_section.height = 0.80 * self.page.height
-        self._dialog_section.width = 0.85 * self.page.width
+        self._dialog_section.height = 0.80 * _page.height
+        self._dialog_section.width = 0.85 * _page.width
 
         self._btn_section: flt.Container = flt.Container(
-            height=0.15 * self.page.height,
-            width=0.85 * self.page.width,
+            height=0.15 * _page.height,
+            width=0.85 * _page.width,
             alignment=flt.alignment.bottom_right,
             expand=True,
             content=flt.Row(
@@ -570,9 +618,9 @@ class Playlist(flt.UserControl):
         )
 
         self.splash: flt.Container = flt.Container(
-            width=0.95 * self.page.width,
-            height=0.95 * self.page.height,
-            padding=0.02 * self.page.width,
+            width=0.95 * _page.width,
+            height=0.95 * _page.height,
+            padding=0.02 * _page.width,
             bgcolor=flt.colors.BLACK,
             border_radius=flt.border_radius.all(20),
             content=flt.Column(
@@ -581,20 +629,21 @@ class Playlist(flt.UserControl):
             alignment=flt.alignment.top_center,
         )
 
-        self.page.splash = flt.Container(
+        _page.splash = flt.Container(
             expand=True, alignment=flt.alignment.center, content=self.splash
         )
 
-        if self.page.floating_action_button:
-            self.page.floating_action_button.visible = False
-        return await self.page.update_async()
+        if _page.floating_action_button:
+            _page.floating_action_button.visible = False
+        return await _page.update_async()
 
     async def add_item(
         self,
         item: Optional[GenericCommand] = None,
     ) -> None:
+        assert self.page
         if item:
-            new_track: Track = Track(self, item)
+            new_track: DraggableTrack = DraggableTrack(self, item)
             async with self.__async_lock:
                 self.tracks.append(new_track)
                 self.track_column.controls.append(new_track)
@@ -602,7 +651,7 @@ class Playlist(flt.UserControl):
             await self.view.update_async()
             await self.page.update_async()
 
-    async def remove_item(self, item: Track) -> None:
+    async def remove_item(self, item: DraggableTrack) -> None:
         async with self.__async_lock:
             if item not in self.tracks:
                 return
@@ -626,12 +675,12 @@ class Playlist(flt.UserControl):
             # Draggables containing a Track are expected to have the track stored in data
             await self.update_async()
             return
-        if not isinstance(_src.data, Track):
+        if not isinstance(_src.data, DraggableTrack):
             # Draggables containing a Track are expected to have the track stored in data
             await self.update_async()
             return
 
-        src: Track = _src.data
+        src: DraggableTrack = _src.data
 
         if src not in self.tracks:
             await self.update_async()
@@ -678,7 +727,7 @@ class Playlist(flt.UserControl):
             return
 
         prev_track: flt.Control = self.track_column.controls[trg_idx - 1]
-        assert isinstance(prev_track, Track)
+        assert isinstance(prev_track, DraggableTrack)
         # reorder visual representation
         self.track_column.controls.pop(src_idx)
         seperator: flt.Control = self.track_column.controls.pop(src_idx)
@@ -708,17 +757,19 @@ class Playlist(flt.UserControl):
             await self.update_async()
 
     async def will_unmount_async(self) -> None:
+        assert self.page
         if self.page.floating_action_button:
             if self.page.floating_action_button.data == self.uuid:
                 self.page.floating_action_button = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         return await super().will_unmount_async()
 
-    async def did_mount_async(self):
+    async def did_mount_async(self) -> None:
+        assert self.page
         self.page.floating_action_button = flt.FloatingActionButton(
             text="Add Item",
             icon=flt.icons.ADD,
-            on_click=self.__open_add_track_dialog,
+            on_click=self._open_add_track_dialog,
             data=self.uuid,
         )
         return await super().did_mount_async()
@@ -727,31 +778,17 @@ class Playlist(flt.UserControl):
 class Track(flt.UserControl):
     def __init__(
         self,
-        playlist: Playlist,
         cmd: Union[List[GenericCommand], GenericCommand],
     ) -> None:
         super().__init__()
         assert cmd
         self.__async_lock = asyncio.Lock()
-        self.playlist: Playlist = playlist
         self.data: Union[List[GenericCommand], GenericCommand] = cmd
         self.view: flt.Control
 
-    def __get_page(self) -> flt.Page:
-        """
-        flet sets the page attribute to None when using pop to remove Tracks from another control.
-        This can be bad. to mitigate this problem, the page from the playlist can be used.
-        """
-        return self.page if self.page else self.playlist.page
-
-    def build(self) -> flt.Control:
-        if isinstance(self.data, GenericCommand):
-            short_name: str = self.data.base_command
-        elif isinstance(self.data, list):
-            # TODO: implement macro labeling project
-            short_name: str = "Custom Macro"
-        else:
-            raise AttributeError()
+    def _build_generic_cmd_card(self, icon_buttons: List[flt.Control]) -> flt.Card:
+        assert isinstance(self.data, GenericCommand)
+        short_name: str = self.data.base_command
 
         quickinfo_display: List[flt.Control] = [
             flt.Column(  # drag handle
@@ -763,12 +800,7 @@ class Track(flt.UserControl):
             flt.Column(  # actual content
                 controls=[
                     flt.Text(
-                        value=f"Short Name here: {short_name}",
-                        size=20,
-                        weight=flt.FontWeight.BOLD,
-                    ),
-                    flt.Text(
-                        value="other things here",
+                        value=f"{short_name}",  # TODO implement header derivation + descriptors
                         size=20,
                         weight=flt.FontWeight.BOLD,
                     ),
@@ -776,23 +808,7 @@ class Track(flt.UserControl):
                 expand=True,
             ),
             flt.Column(  # delete, info, edit buttons
-                controls=[
-                    flt.Row(
-                        controls=[
-                            flt.IconButton(
-                                icon=flt.icons.DELETE_ROUNDED,
-                                tooltip="Delete",
-                                on_click=self.__delete,
-                            ),  # TODO implement
-                            flt.IconButton(
-                                icon=flt.icons.INFO_ROUNDED, tooltip="Inspect"
-                            ),  # TODO implement
-                            flt.IconButton(
-                                icon=flt.icons.EDIT_ROUNDED, tooltip="Edit"
-                            ),  # TODO implement
-                        ]
-                    )
-                ],
+                controls=[flt.Row(controls=[*icon_buttons])],
             ),
         ]
         card: flt.Card = flt.Card(
@@ -806,11 +822,64 @@ class Track(flt.UserControl):
                 ),
             ),
         )
+        return card
+
+
+class DraggableTrack(Track):
+    def __init__(
+        self,
+        playlist: Playlist,
+        cmd: Union[List[GenericCommand], GenericCommand],
+    ) -> None:
+        super().__init__(cmd)
+        self.playlist: Playlist = playlist
+
+    def __get_page(self) -> flt.Page:
+        """
+        flet sets the page attribute to None when using pop to remove Tracks from another control.
+        This can be bad. to mitigate this problem, the page from the playlist can be used.
+        """
+        if self.page:
+            return self.page
+        elif self.playlist.page:
+            return self.playlist.page
+        elif GlobalResizeHandler._FLET_PAGE:
+            return GlobalResizeHandler._FLET_PAGE
+        else:
+            raise ValueError()
+
+    def build(self) -> flt.Control:
+        if isinstance(self.data, GenericCommand):
+            pass  # TODO remove as soon as macros implemented
+        elif isinstance(self.data, list):
+            # TODO: implement macro labeling project
+            # short_name: str = "Custom Macro"
+            ...
+        else:
+            raise AttributeError()
+
         self.view = flt.Draggable(
             group=self.playlist.group_id,
             content=flt.DragTarget(
                 group=self.playlist.group_id,
-                content=card,
+                content=self._build_generic_cmd_card(
+                    icon_buttons=[
+                        flt.IconButton(
+                            icon=flt.icons.DELETE_ROUNDED,
+                            tooltip="Delete",
+                            on_click=self.__delete,
+                        ),  # TODO implement
+                        flt.IconButton(
+                            tooltip=str(self.data)
+                            if self.data and isinstance(self.data, GenericCommand)
+                            else None,
+                            icon=flt.icons.INFO_ROUNDED,
+                        ),  # TODO implement
+                        flt.IconButton(
+                            icon=flt.icons.EDIT_ROUNDED, tooltip="Edit"
+                        ),  # TODO implement
+                    ]
+                ),
                 on_accept=self.drag_accept,
                 on_leave=self.drag_leave,
                 on_will_accept=self.drag_will_accept,
@@ -825,13 +894,13 @@ class Track(flt.UserControl):
 
         assert src
         assert trg
-        if not isinstance(src.data, Track):
+        if not isinstance(src.data, DraggableTrack):
             return
-        if not isinstance(trg.data, Track):
+        if not isinstance(trg.data, DraggableTrack):
             return
 
-        src_track: Track = src.data
-        trg_track: Track = trg.data
+        src_track: DraggableTrack = src.data
+        trg_track: DraggableTrack = trg.data
 
         if src_track == trg_track:
             return

@@ -1,3 +1,4 @@
+import importlib
 import logging
 import sys
 import threading
@@ -374,6 +375,8 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
 
         specified_param_type: str = specifications_dict[API_CONFIG_PARAM_TYPE_ID]
 
+        assert param_value is not None
+
         if specified_param_type == API_CONFIG_PARAM_TYPE_STRING_ID:
             if not isinstance(param_value, str):
                 raise AttributeError(
@@ -381,7 +384,9 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
                 )
             if API_CONFIG_VALID_VALUES_SECTION_ID not in specifications_dict:
                 # config has no restrictions on possible values
-                return True
+                if param_value:
+                    return True
+                return False
             return __string_conforms_spec()
 
         elif specified_param_type == API_CONFIG_PARAM_TYPE_INT_ID:
@@ -470,6 +475,16 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         self._hw_return_val = None
         self._hw_return_val_dict = None
 
+    def _carbon_copy(self):
+        _cmd: GenericCommand = getattr(
+            importlib.import_module(self.__module__), self.__class__.__name__
+        )()
+        _cmd.delay_seconds = self.delay_seconds
+        for attr in self.sorted_param_list:
+            _cmd.__setattr__(attr, self.__getattribute__(attr))
+        print("yeih")
+        return _cmd
+
 
 def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
     """
@@ -490,6 +505,28 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
             raise AssertionError()
 
     __multiple(cmd)
+
+
+def cmd_carbon_copy(
+    cmd: Union[GenericCommand, List[GenericCommand]]
+) -> Union[GenericCommand, List[GenericCommand]]:
+    def __single(_cmd: GenericCommand) -> GenericCommand:
+        return _cmd._carbon_copy()
+
+    def __multiple(
+        _cmd: Union[GenericCommand, List[GenericCommand]]
+    ) -> Union[GenericCommand, List[GenericCommand]]:
+        if isinstance(_cmd, list):
+            _return = []
+            for _ in _cmd:
+                _return.append(__multiple(_))
+            return _return
+        elif isinstance(_cmd, GenericCommand):
+            return __single(_cmd)
+        else:
+            raise AssertionError()
+
+    return __multiple(cmd)
 
 
 def configure_generic_commands(config_file: str) -> None:

@@ -203,7 +203,7 @@ class Memory(_BaseCommonCommand):
         self._hw_return_val = msg
 
         match: _tp.Optional[_re.Match] = _re.search(
-            pattern=r"Total heap space:\s+(?P<total>\d+)\s+Free heap space:\s+(?P<free>\d+)\s+Lowest free heap space:\s+(?P<lowest>\d+)",
+            pattern=r"Total heap space:\s+(?P<total>\d+)\s+Free heap space:\s+(?P<free>\d+)\s+Lowest free heap space:\s+(?P<lowest>\d+)",  # noqa: E501
             string=msg,
         )
         assert match
