@@ -52,10 +52,14 @@ LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
-def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
+def _string_input_field(
+    _attr: str, _attr_specs: Dict[str, Any], default_val: Optional[str] = None
+) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         str_input: StringInput = StringInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0],
+            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+            if not default_val
+            else default_val,
             valid_vals=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -63,7 +67,7 @@ def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletCo
         )
     else:
         str_input: StringInput = StringInput(
-            default_val="",
+            default_val=default_val if default_val else "",
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Choose a value for the '{_attr}' attribute.",
             # width=width,
@@ -71,11 +75,15 @@ def _string_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletCo
     return str_input
 
 
-def _int_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
+def _int_input_field(
+    _attr: str, _attr_specs: Dict[str, Any], default_val: Optional[int] = None
+) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded int input
         return IntegerInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0],
+            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+            if default_val is None
+            else default_val,
             int_range=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -83,17 +91,21 @@ def _int_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletContr
     else:
         # unbounded int input
         return IntegerInput(
-            default_val=0,
+            default_val=default_val if default_val is not None else 0,
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Choose a value for the '{_attr}' attribute.",
         )
 
 
-def _float_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletControl:
+def _float_input_field(
+    _attr: str, _attr_specs: Dict[str, Any], default_val: Optional[float] = None
+) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded float input
         return FloatInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0],
+            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+            if default_val is None
+            else default_val,
             float_range=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -101,15 +113,17 @@ def _float_input_field(_attr: str, _attr_specs: Dict[str, Any]) -> CustomFletCon
     else:
         # unbounded float input
         return FloatInput(
-            default_val=0.0,
+            default_val=default_val if default_val is not None else 0.0,
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Choose a value for the '{_attr}' attribute.",
         )
 
 
-def _bool_input_field(_attr: str) -> CustomFletControl:
+def _bool_input_field(
+    _attr: str, default_val: Optional[bool] = False
+) -> CustomFletControl:
     return BoolInput(
-        default_val=False,
+        default_val=default_val,
         description=f"Choose a value for the '{_attr}' attribute:",
         tooltip=f"Choose a value for the '{_attr}' attribute.",
     )
@@ -149,21 +163,24 @@ class GenericCommandConfigurator(flt.UserControl):
         _return: List[CustomFletControl] = []
         for attr in self.cmd.sorted_param_list:
             attr_specs: Dict[str, Any] = self.cmd.get_attr_specs(attr=attr)
+            default_val: Optional[Any] = self.cmd.__getattribute__(attr)
 
             if attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_STRING_ID:
                 _input_ctrl: CustomFletControl = _string_input_field(
-                    _attr=attr, _attr_specs=attr_specs
+                    _attr=attr, _attr_specs=attr_specs, default_val=default_val
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_INT_ID:
                 _input_ctrl: CustomFletControl = _int_input_field(
-                    _attr=attr, _attr_specs=attr_specs
+                    _attr=attr, _attr_specs=attr_specs, default_val=default_val
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_FLOAT_ID:
                 _input_ctrl: CustomFletControl = _float_input_field(
-                    _attr=attr, _attr_specs=attr_specs
+                    _attr=attr, _attr_specs=attr_specs, default_val=default_val
                 )
             elif attr_specs[API_CONFIG_PARAM_TYPE_ID] == API_CONFIG_PARAM_TYPE_BOOL_ID:
-                _input_ctrl: CustomFletControl = _bool_input_field(_attr=attr)
+                _input_ctrl: CustomFletControl = _bool_input_field(
+                    _attr=attr, default_val=default_val
+                )
             else:
                 raise ValueError(
                     f'unexpected attribute type: "{attr_specs[API_CONFIG_PARAM_TYPE_ID]}" for attribute "{attr}"'
@@ -173,17 +190,18 @@ class GenericCommandConfigurator(flt.UserControl):
                 async with self.__async_lock:
                     _input_ctrl.width = self.width
                 await _input_ctrl.update_async()
-                await self._col.update_async()
-                await self.update_async()
-                return await e.page.update_async()
+                return await self._col.update_async()
+                # return await self.update_async()
+                # return await e.page.update_async()
 
-            self.resize_handlers[_input_ctrl.uuid] = __resize_ctrl
+            # self.resize_handlers[_input_ctrl.uuid] = __resize_ctrl
             self.attr_to_ctrl_dict[attr] = _input_ctrl
             _return.append(_input_ctrl)
         return _return
 
     def build(self):
         __input_controls: List[CustomFletControl] = self.__build_controls()
+        # __input_controls.append(flt.Container(bgcolor=flt.colors.RED, height=50))
         self._col: flt.Column = flt.Column(
             alignment=flt.MainAxisAlignment.CENTER,
             controls=__input_controls,  # type: ignore
@@ -212,14 +230,27 @@ class GenericCommandConfigurator(flt.UserControl):
     async def will_unmount_async(self) -> None:
         async with self.__async_lock:
             if self._col.controls:
-                for ctrl in self._col.controls:
-                    assert isinstance(ctrl, CustomFletControl)
-                    del self.resize_handlers[ctrl.uuid]
+                # for ctrl in self._col.controls:
+                #     if isinstance(ctrl, CustomFletControl):
+                #         del self.resize_handlers[ctrl.uuid]
                 # for attr in self.attr_to_ctrl_dict:
                 #     del self.attr_to_ctrl_dict[attr]
                 self._col.controls = None
         GlobalResizeHandler.remove_resize_handler(self.uuid)
         return await super().will_unmount_async()
+
+    async def configure_output(self) -> List[str]:
+        """reads the the values from the configuration form stored in self.cmd_configurator
+        and configures the GenericCommand stored in self.output.
+        returns list of attribute names which could not be set.
+        """
+        malformed_params: List[str] = []
+        for param, ctrl in self.attr_to_ctrl_dict.items():
+            try:
+                self.cmd.__setattr__(param, ctrl.value)
+            except AssertionError:
+                malformed_params.append(param)
+        return malformed_params
 
 
 class CreateGenericCommandDialog(flt.UserControl):
@@ -392,6 +423,8 @@ class CreateGenericCommandDialog(flt.UserControl):
         return
 
     async def did_mount_async(self) -> None:
+        print("generic cmd config dialog mounted")
+
         # called after component is added to the page
         async def resize(e: flt.ControlEvent) -> None:
             if self.cmd_configurator:
@@ -406,7 +439,7 @@ class CreateGenericCommandDialog(flt.UserControl):
 
                 await self.cmd_configurator_container.update_async()
                 await self.cmd_configurator._resize(e)
-            await self.selector_row.update_async()
+            return await self.selector_row.update_async()
 
         GlobalResizeHandler.add_resize_handler(event_id=self.uuid, handler=resize)
         await super().did_mount_async()
@@ -434,17 +467,17 @@ class CreateGenericCommandDialog(flt.UserControl):
         """reads the the values from the configuration form stored in self.cmd_configurator
         and configures the GenericCommand stored in self.output.
         returns False if errors occur while doing so.
-        TODO: Implement highlighting of form with malformed input
         """
         if not self.cmd_configurator:
             return False
         async with self.__async_lock:
-            malformed_params: List[str] = []
-            for param, ctrl in self.cmd_configurator.attr_to_ctrl_dict.items():
-                try:
-                    self.output.__setattr__(param, ctrl.value)
-                except AssertionError:
-                    malformed_params.append(param)
+            malformed_params: List[str] = await self.cmd_configurator.configure_output()
+            # malformed_params: List[str] = []
+            # for param, ctrl in self.cmd_configurator.attr_to_ctrl_dict.items():
+            #     try:
+            #         self.output.__setattr__(param, ctrl.value)
+            #     except AssertionError:
+            #         malformed_params.append(param)
             for malformed_param in malformed_params:
                 ctrl: CustomFletControl = self.cmd_configurator.attr_to_ctrl_dict[
                     malformed_param
@@ -462,14 +495,24 @@ class CreateGenericCommandDialog(flt.UserControl):
 
 
 class Playlist(flt.UserControl):
-    def __init__(self, group: str = DEFAULT_GROUP_ID) -> None:
-        super().__init__()
+    def __init__(
+        self,
+        group: str = DEFAULT_GROUP_ID,
+        tracks: Optional[Union[GenericCommand, List[GenericCommand]]] = None,
+    ) -> None:
+        super().__init__(expand=True)
         self.__async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
         self.tracks: List[flt.Control] = []
         self.group_id: str = group
         self.start_indicator: flt.Control = self.__create_seperator()
         self.cmd_creator: Optional[CreateGenericCommandDialog] = None
+        if tracks:
+            if isinstance(tracks, list):
+                for _t in tracks:
+                    self.tracks.append(DraggableTrack(self, _t))
+            if isinstance(tracks, GenericCommand):
+                self.tracks.append(DraggableTrack(self, tracks))
 
     def __create_seperator(self) -> flt.Control:
         return flt.DragTarget(
@@ -496,6 +539,8 @@ class Playlist(flt.UserControl):
         self.track_column: flt.Column = flt.Column(
             controls=[],
             spacing=0,
+            tight=False,
+            expand=True,
             scroll=flt.ScrollMode.ALWAYS,
             alignment=flt.MainAxisAlignment.CENTER,
         )
@@ -505,13 +550,12 @@ class Playlist(flt.UserControl):
 
         _contents.append(self.start_indicator)
         _contents.append(self.track_column)
-        self.view: flt.Control = flt.Container(
-            content=flt.Column(
-                spacing=0,
-                tight=True,
-                expand=True,
-                controls=_contents,
-            ),
+        self.view: flt.Control = flt.Column(
+            spacing=0,
+            tight=False,
+            expand=True,
+            controls=_contents,
+            # scroll=flt.ScrollMode.ALWAYS,
         )
         return self.view
 
@@ -563,22 +607,6 @@ class Playlist(flt.UserControl):
     async def _open_add_track_dialog(self, e: flt.ControlEvent) -> None:
         _page: flt.Page = self.page if self.page else e.page
 
-        async def resize(e: flt.ControlEvent) -> None:
-            self.splash.height = 0.95 * e.page.height
-            self.splash.width = 0.95 * e.page.width
-            self.splash.padding = 0.02 * e.page.width
-            await self.splash.update_async()
-
-            self._dialog_section.height = 0.80 * e.page.height  # type: ignore
-            self._dialog_section.width = 0.85 * e.page.width  # type: ignore
-            await self._dialog_section.update_async()
-
-            self._btn_section.height = 0.15 * e.page.height
-            self._btn_section.width = 0.85 * e.page.width  # type: ignore
-            await self._btn_section.update_async()
-
-        GlobalResizeHandler.add_resize_handler(event_id=self.uuid, handler=resize)
-
         self.cmd_creator = CreateGenericCommandDialog()
 
         self._dialog_section: flt.Control = flt.Container(
@@ -618,9 +646,6 @@ class Playlist(flt.UserControl):
         )
 
         self.splash: flt.Container = flt.Container(
-            width=0.95 * _page.width,
-            height=0.95 * _page.height,
-            padding=0.02 * _page.width,
             bgcolor=flt.colors.BLACK,
             border_radius=flt.border_radius.all(20),
             content=flt.Column(
@@ -629,12 +654,33 @@ class Playlist(flt.UserControl):
             alignment=flt.alignment.top_center,
         )
 
+        self.splash.width = 0.95 * _page.width
+        self.splash.height = 0.95 * _page.height
+        self.splash.padding = 0.02 * _page.width
+
         _page.splash = flt.Container(
             expand=True, alignment=flt.alignment.center, content=self.splash
         )
 
         if _page.floating_action_button:
             _page.floating_action_button.visible = False
+
+        async def __resize(e: flt.ControlEvent) -> None:
+            self.splash.height = 0.95 * e.page.height
+            self.splash.width = 0.95 * e.page.width
+            self.splash.padding = 0.02 * e.page.width
+            await self.splash.update_async()
+
+            self._dialog_section.height = 0.80 * e.page.height  # type: ignore
+            self._dialog_section.width = 0.85 * e.page.width  # type: ignore
+            await self._dialog_section.update_async()
+
+            self._btn_section.height = 0.15 * e.page.height
+            self._btn_section.width = 0.85 * e.page.width  # type: ignore
+            return await self._btn_section.update_async()
+
+        GlobalResizeHandler.add_resize_handler(event_id=self.uuid, handler=__resize)
+
         return await _page.update_async()
 
     async def add_item(
@@ -648,8 +694,12 @@ class Playlist(flt.UserControl):
                 self.tracks.append(new_track)
                 self.track_column.controls.append(new_track)
                 self.track_column.controls.append(self.__create_seperator())
+
             await self.view.update_async()
             await self.page.update_async()
+            await self.track_column.scroll_to_async(
+                offset=-1, duration=500, curve=flt.AnimationCurve.EASE_IN_OUT
+            )
 
     async def remove_item(self, item: DraggableTrack) -> None:
         async with self.__async_lock:
@@ -749,6 +799,7 @@ class Playlist(flt.UserControl):
         if isinstance(drag_target.content, flt.Container):
             drag_target.content.opacity = 1.0
             await self.update_async()
+        return
 
     async def on_drag_leave(self, e: flt.ControlEvent) -> None:
         drag_target: flt.DragTarget = e.control
@@ -772,43 +823,77 @@ class Playlist(flt.UserControl):
             on_click=self._open_add_track_dialog,
             data=self.uuid,
         )
+
+        await self.page.update_async()
         return await super().did_mount_async()
+
+    async def update_async(self) -> None:
+        for _ in self.track_column.controls:
+            await _.update_async()
+        return await super().update_async()
 
 
 class Track(flt.UserControl):
     def __init__(
-        self,
-        cmd: Union[List[GenericCommand], GenericCommand],
+        self, cmd: Union[List[GenericCommand], GenericCommand], playlist: Playlist
     ) -> None:
         super().__init__()
         assert cmd
         self.__async_lock = asyncio.Lock()
         self.data: Union[List[GenericCommand], GenericCommand] = cmd
         self.view: flt.Control
+        self.playlist: Playlist = playlist
+        self.idx_text: flt.Ref = flt.Ref[flt.Text]()
+        self.cmd_editor: Optional[GenericCommandConfigurator] = None
 
-    def _build_generic_cmd_card(self, icon_buttons: List[flt.Control]) -> flt.Card:
+    def _build_generic_cmd_card(
+        self,
+        icon_buttons: Optional[List[flt.Control]] = None,
+        text: Optional[str] = None,
+    ) -> flt.Card:
         assert isinstance(self.data, GenericCommand)
         short_name: str = self.data.base_command
+
+        text_rows: List[flt.Text] = [
+            flt.Text(
+                value=f"{short_name}",  # TODO implement header derivation + descriptors
+                size=20,
+                weight=flt.FontWeight.BOLD,
+            ),
+        ]
+
+        if text:
+            text_rows.append(
+                flt.Text(
+                    value=text,
+                    size=20,
+                    weight=flt.FontWeight.BOLD,
+                ),
+            )
+
+        # self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
 
         quickinfo_display: List[flt.Control] = [
             flt.Column(  # drag handle
                 controls=[
-                    flt.Icon(name=flt.icons.DRAG_HANDLE),
+                    flt.Row(
+                        [
+                            flt.Icon(name=flt.icons.DRAG_HANDLE),
+                            flt.Text(
+                                ref=self.idx_text,
+                                value=f"Track {self.playlist.tracks.index(self) + 1}:",
+                            ),
+                        ]
+                    ),
                 ],
                 # alignment=flt.MainAxisAlignment.START,
             ),
             flt.Column(  # actual content
-                controls=[
-                    flt.Text(
-                        value=f"{short_name}",  # TODO implement header derivation + descriptors
-                        size=20,
-                        weight=flt.FontWeight.BOLD,
-                    ),
-                ],
+                controls=text_rows,
                 expand=True,
             ),
             flt.Column(  # delete, info, edit buttons
-                controls=[flt.Row(controls=[*icon_buttons])],
+                controls=[flt.Row(controls=[*icon_buttons] if icon_buttons else [])],
             ),
         ]
         card: flt.Card = flt.Card(
@@ -824,6 +909,11 @@ class Track(flt.UserControl):
         )
         return card
 
+    async def update_async(self):
+        self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
+        await self.idx_text.current.update_async()
+        return await super().update_async()
+
 
 class DraggableTrack(Track):
     def __init__(
@@ -831,8 +921,8 @@ class DraggableTrack(Track):
         playlist: Playlist,
         cmd: Union[List[GenericCommand], GenericCommand],
     ) -> None:
-        super().__init__(cmd)
-        self.playlist: Playlist = playlist
+        super().__init__(cmd, playlist=playlist)
+        self.info_tooltip: flt.Ref = flt.Ref[flt.IconButton]()
 
     def __get_page(self) -> flt.Page:
         """
@@ -850,42 +940,45 @@ class DraggableTrack(Track):
 
     def build(self) -> flt.Control:
         if isinstance(self.data, GenericCommand):
-            pass  # TODO remove as soon as macros implemented
+            actions: List[flt.Control] = [
+                flt.IconButton(
+                    icon=flt.icons.DELETE_ROUNDED,
+                    tooltip="Delete",
+                    on_click=self.__delete,
+                ),  # TODO implement
+                flt.IconButton(
+                    ref=self.info_tooltip,
+                    tooltip=str(self.data)
+                    if self.data and isinstance(self.data, GenericCommand)
+                    else None,
+                    icon=flt.icons.INFO_ROUNDED,
+                ),
+                flt.IconButton(
+                    icon=flt.icons.EDIT_ROUNDED,
+                    tooltip="Edit",
+                    on_click=self.__edit,
+                ),  # TODO implement
+            ]
+
+            _content = self._build_generic_cmd_card(
+                icon_buttons=actions,
+            )
+
+            self.view = flt.Draggable(
+                group=self.playlist.group_id,
+                content=flt.DragTarget(
+                    group=self.playlist.group_id,
+                    content=_content,
+                    on_accept=self.drag_accept,
+                ),
+                data=self,
+            )
         elif isinstance(self.data, list):
             # TODO: implement macro labeling project
             # short_name: str = "Custom Macro"
             ...
         else:
             raise AttributeError()
-
-        self.view = flt.Draggable(
-            group=self.playlist.group_id,
-            content=flt.DragTarget(
-                group=self.playlist.group_id,
-                content=self._build_generic_cmd_card(
-                    icon_buttons=[
-                        flt.IconButton(
-                            icon=flt.icons.DELETE_ROUNDED,
-                            tooltip="Delete",
-                            on_click=self.__delete,
-                        ),  # TODO implement
-                        flt.IconButton(
-                            tooltip=str(self.data)
-                            if self.data and isinstance(self.data, GenericCommand)
-                            else None,
-                            icon=flt.icons.INFO_ROUNDED,
-                        ),  # TODO implement
-                        flt.IconButton(
-                            icon=flt.icons.EDIT_ROUNDED, tooltip="Edit"
-                        ),  # TODO implement
-                    ]
-                ),
-                on_accept=self.drag_accept,
-                on_leave=self.drag_leave,
-                on_will_accept=self.drag_will_accept,
-            ),
-            data=self,
-        )
         return self.view
 
     async def drag_accept(self, e: flt.DragTargetAcceptEvent) -> None:
@@ -959,11 +1052,55 @@ class DraggableTrack(Track):
         _alert.open = True
         await self.__get_page().update_async()
 
-    async def drag_leave(self, e: flt.ControlEvent) -> None:
-        return
+    async def __edit(self, _e: flt.ControlEvent) -> None:
+        async def abort_view(e: flt.ControlEvent) -> None:
+            popped: flt.View = self.page.views.pop()
+            if self.page.views:
+                top_view = self.page.views[-1]
+                return await self.page.go_async(route=top_view.route)
+            else:
+                self.page.views.append(popped)
+                return await self.page.go_async(route=popped.route)
 
-    async def drag_will_accept(self, e: flt.ControlEvent) -> None:
-        return
+        async def apply_changes(e: flt.ControlEvent) -> None:
+            assert self.cmd_editor
+            malformed_params: list[str] = await self.cmd_editor.configure_output()
+            for malformed_param in malformed_params:
+                ctrl: CustomFletControl = self.cmd_editor.attr_to_ctrl_dict[
+                    malformed_param
+                ]
+                ctrl.view.border = flt.border.all(10, flt.colors.RED)
+                await ctrl.update_async()
+            if not malformed_params:
+                await self.update_async()
+                return await abort_view(e=e)
 
-    async def set_indicator_opacity(self, num) -> None:
-        return
+        self.cmd_editor = GenericCommandConfigurator(self.data)
+
+        self.page.views.append(
+            flt.View(
+                route=f"edit_track_{self.data.uuid}",
+                fullscreen_dialog=False,
+                padding=0.1 * self.page.height,
+                controls=[
+                    flt.AppBar(
+                        title=flt.Text(
+                            f"Editing Track {self.playlist.tracks.index(self) + 1}"
+                        ),
+                        bgcolor=flt.colors.SURFACE_VARIANT,
+                        actions=[
+                            flt.TextButton(text="Save changes.", on_click=apply_changes)
+                        ],
+                    ),
+                    self.cmd_editor,
+                ],
+            )
+        )
+        _e.page.on_view_pop = abort_view
+        top_view = self.page.views[-1]
+        await self.page.go_async(route=top_view.route)
+
+    async def update_async(self):
+        if isinstance(self.data, GenericCommand):
+            self.info_tooltip.current.message = str(self.data)
+        return await super().update_async()

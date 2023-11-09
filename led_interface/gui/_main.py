@@ -8,6 +8,7 @@ import uvicorn
 from fastapi import FastAPI
 
 import led_interface.gui._resize_handler as GlobalResizeHandler
+import led_interface.macros as macros
 from led_interface.gui.components import Playlist
 from led_interface.gui.components._input_controls import (  # noqa: F401
     BoolInput,
@@ -15,13 +16,18 @@ from led_interface.gui.components._input_controls import (  # noqa: F401
     IntegerInput,
     StringInput,
 )
+from led_interface.gui.components._playlist_viewer import GenericCommandConfigurator
 from led_interface.led_command_lib import configure_generic_commands
+from led_interface.led_command_lib.led import LedCurrent
 
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
 async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
+    # page.window_width = 1000
+    # await page.update_async()
+    # print(page.width, page.window_width)
     # page.theme: flt.Theme = flt.Theme(color_scheme_seed="black")
     page.theme_mode = flt.ThemeMode.DARK
     GlobalResizeHandler._FLET_PAGE = page
@@ -36,19 +42,28 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
     )
 
     right_side: flt.Control = flt.Column(
-        scroll=flt.ScrollMode.ADAPTIVE,
-        height=page.height * 0.9,
+        # scroll=flt.ScrollMode.HIDDEN,
+        # height=page.height * 0.9,
         width=page.width * 0.49,
-        controls=[flt.Markdown(value="## Hello World! :)"), Playlist()],
+        # expand=True,
+        tight=False,
+        controls=[
+            flt.Markdown(value="## Hello World! :)"),
+            Playlist(tracks=macros.SetAllLedPWM(duty=100)),
+        ],
     )
 
-    dut: flt.UserControl = IntegerInput(
-        default_val=4,
-        int_range=[0, 5],
-        # valid_vals=[0, 4, 5],
-        description="Input ints here:",
-        tooltip="test",
-    )  # TODO: remove new component test stump
+    dut: flt.UserControl = flt.Container(
+        content=GenericCommandConfigurator(LedCurrent()), width=100
+    )
+
+    # dut: flt.UserControl = IntegerInput(
+    #     default_val=4,
+    #     int_range=[0, 5],
+    #     # valid_vals=[0, 4, 5],
+    #     description="Input ints here:",
+    #     tooltip="test",
+    # )  # TODO: remove new component test stump
 
     # dut: flt.UserControl = FloatInput(
     #     default_val=4,
@@ -68,10 +83,10 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
     #     tooltip="test",
     # )
 
-    async def __on_dut_change(e: flt.ControlEvent) -> None:
-        print(dut.value)
+    # async def __on_dut_change(e: flt.ControlEvent) -> None:
+    #     print(dut.value)
 
-    dut.on_change = __on_dut_change
+    # dut.on_change = __on_dut_change
 
     left_side: flt.Control = flt.Column(
         scroll=None,
@@ -93,6 +108,7 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
         await right_side.update_async()
         if dut:
             await dut.update_async()
+        return
 
     GlobalResizeHandler.add_resize_handler(
         event_id="main_page_resizer", handler=page_resize

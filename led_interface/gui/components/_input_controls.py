@@ -174,7 +174,34 @@ class IntegerInput(CustomFletControl):
         self.on_change: Optional[Callable] = on_change
         self.description: Optional[str] = description
 
-    def __int_slider(self) -> List[flt.Control]:
+    def __int_slider(self) -> flt.Control:
+        assert self.__range
+        assert len(self.__range) == 2
+
+        self.__slider: flt.Slider = flt.Slider(
+            min=self.__range[0],
+            max=self.__range[1],
+            divisions=max(self.__range) - min(self.__range),
+            value=int((max(self.__range) - min(self.__range)) * 0.5),
+            # width=self.width * 0.85,
+            label="{value}",  # flet internally replaces {value} with slider value
+        )
+        # self.__slider.width = self.width * 0.85
+
+        async def _slider_change(e: flt.ControlEvent, clear_val: bool = False) -> None:
+            async with self._async_lock:
+                if not clear_val:
+                    self.value = int(e.control.value)
+
+            if self.on_change:
+                await execute_handler(self.on_change, e)
+            return await e.page.update_async()
+
+        self.__slider.on_change = _slider_change
+
+        return self.__slider
+
+    def __int_slider_broken(self) -> List[flt.Control]:  # noqa F811
         assert self.__range
         assert len(self.__range) == 2
 
@@ -190,16 +217,19 @@ class IntegerInput(CustomFletControl):
             max=self.__range[1],
             divisions=max(self.__range) - min(self.__range),
             value=int((max(self.__range) - min(self.__range)) * 0.5),
-            width=self.width * 0.85,
+            # width=self.width * 0.85,
             label="{value}",  # flet internally replaces {value} with slider value
         )
+        self.__slider.width = self.width * 0.85
+
         self.__field: flt.TextField = flt.TextField(
             value=str(int((max(self.__range) - min(self.__range)) * 0.5)),
-            width=self.width * 0.15,
+            # width=self.width * 0.15,
             on_submit=None,
             border_color=BORDER_COLOR,
             expand=True,
         )
+        self.__field.width = self.width * 0.15
 
         async def _slider_change(e: flt.ControlEvent, clear_val: bool = False) -> None:
             async with self._async_lock:
@@ -241,9 +271,8 @@ class IntegerInput(CustomFletControl):
         self.__field.on_change = _field_change
 
         return [self.__slider, self.__field]
-        # return [self.__field]
 
-    def __int_dropdown(self) -> List[flt.Control]:
+    def __int_dropdown(self) -> flt.Control:
         assert self.__valids
 
         self.__dropdown: flt.Dropdown = flt.Dropdown(
@@ -262,9 +291,9 @@ class IntegerInput(CustomFletControl):
 
         self.__dropdown.on_change = __dropdown_change
 
-        return [self.__dropdown]
+        return self.__dropdown
 
-    def __int_unbounded_field(self) -> List[flt.Control]:
+    def __int_unbounded_field(self) -> flt.Control:
         async def __field_change(e: flt.ControlEvent) -> None:
             if not e.control.value:
                 async with self._async_lock:
@@ -297,7 +326,7 @@ class IntegerInput(CustomFletControl):
         self.__unbounded_field.on_change = __field_change
         self.__unbounded_field.on_submit = __field_submit
 
-        return [self.__unbounded_field]
+        return self.__unbounded_field
 
     def build(self) -> flt.Control:
         if self.__range:
@@ -307,43 +336,46 @@ class IntegerInput(CustomFletControl):
         else:
             handler: Callable = self.__int_unbounded_field
 
-        self.__view = flt.Container(
-            flt.Row(
-                controls=handler(),
-                alignment=flt.MainAxisAlignment.CENTER,
-            )
-        )
+        view = handler()
+        # view = flt.Row(controls=[view])
 
-        self.__view = flt.Tooltip(message=self.tooltip, content=self.__view)
+        view = flt.Tooltip(message=self.tooltip, content=view)
         if self.description:
-            self.__view = flt.Column(
-                controls=[flt.Text(self.description), self.__view],
-                alignment=flt.MainAxisAlignment.START,
+            view = flt.Column(
+                controls=[flt.Text(self.description), view],
+                alignment=flt.MainAxisAlignment.CENTER,
+                # expand=True,
+                # wrap=True,
             )
-        self.__view = flt.Container(
+        view = flt.Container(
             expand=True,
-            content=self.__view,
+            content=view,
         )
-        self.view = self.__view
+        self.view = view
         return self.view
 
     async def did_mount_async(self) -> None:
-        async def __resize_int_slider(e: flt.ControlEvent) -> None:
+        async def __resize_int_slider_broken(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__slider.width = self.width * 0.845
                 self.__field.width = self.width * 0.145
             await self.__slider.update_async()
-            await self.__field.update_async()
+            return await self.__field.update_async()
+
+        async def __resize_int_slider(e: flt.ControlEvent) -> None:
+            if self.width:
+                self.__slider.width = self.width * 0.845
+            return await self.__slider.update_async()
 
         async def __resize_int_dropdown(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__dropdown.width = self.width * 0.99
-            await self.__dropdown.update_async()
+            return await self.__dropdown.update_async()
 
         async def __resize_int_field(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__unbounded_field.width = self.width * 0.99
-            await self.__unbounded_field.update_async()
+            return await self.__unbounded_field.update_async()
 
         if self.__range:
             GlobalResizeHandler.add_resize_handler(
@@ -550,19 +582,21 @@ class FloatInput(CustomFletControl):
 
     def build(self) -> flt.Control:
         if self.__range:
-            self.view = self.__float_bounded_textfield()
+            view = self.__float_bounded_textfield()
         elif self.__valids:
-            self.view = self.__float_dropdown()
+            view = self.__float_dropdown()
         else:
-            self.view = self.__float_unbounded_textfield()
-        if self.tooltip:
-            self.view = flt.Tooltip(message=self.tooltip, content=self.view)
+            view = self.__float_unbounded_textfield()
+
+        # view = flt.Row(view)
+
+        view = flt.Tooltip(message=self.tooltip, content=view)
         if self.description:
-            self.view = flt.Column(controls=[flt.Text(self.description), self.view])
+            view = flt.Column(controls=[flt.Text(self.description), view])
 
         self.view = flt.Container(
             expand=True,
-            content=self.view,
+            content=view,
             # bgcolor=flt.colors.AMBER,
             # border_radius=flt.border_radius.all(5),
         )
@@ -572,12 +606,12 @@ class FloatInput(CustomFletControl):
         async def __resize_float_text_field(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__float_field.width = self.width * 0.99
-            await self.__float_field.update_async()
+            return await self.__float_field.update_async()
 
         async def __resize_float_dropdown(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__dropdown.width = self.width * 0.99
-            await self.__dropdown.update_async()
+            return await self.__dropdown.update_async()
 
         if self.__valids:
             GlobalResizeHandler.add_resize_handler(
@@ -680,16 +714,17 @@ class BoolInput(CustomFletControl):
             await e.page.update_async()
 
         self.__check.on_change = __update_val
-        self.view = self.__check
+        view = self.__check
 
-        self.view = flt.Tooltip(message=self.tooltip, content=self.view)
+        # view = flt.Row([view])
+        view = flt.Tooltip(message=self.tooltip, content=view)
 
         if self.description:
-            self.view = flt.Row(controls=[flt.Text(self.description), self.view])
+            view = flt.Row(controls=[flt.Text(self.description), view])
 
         self.view = flt.Container(
             expand=True,
-            content=self.view,
+            content=view,
             # bgcolor=flt.colors.AMBER,
             # border_radius=flt.border_radius.all(5),
         )
@@ -829,22 +864,23 @@ class StringInput(CustomFletControl):
         return self.__field
 
     def build(self) -> flt.Control:
-        self._view = self.__init_dropdown() if self.__valids else self.__init_field()
+        view = self.__init_dropdown() if self.__valids else self.__init_field()
 
-        self._view = flt.Tooltip(
+        # view = flt.Row([view])
+        view = flt.Tooltip(
             message=self.tooltip,
-            content=self._view,
+            content=view,
         )
 
         if self.description:
-            self._view = flt.Column(
-                controls=[flt.Text(self.description), self._view],
+            view = flt.Column(
+                controls=[flt.Text(self.description), view],
                 expand=True,
             )
 
         self.view = flt.Container(
             expand=True,
-            content=self._view,
+            content=view,
         )
         return self.view
 
@@ -852,12 +888,12 @@ class StringInput(CustomFletControl):
         async def __resize_str_field(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__field.width = self.width * 0.99
-            await self.__field.update_async()
+            return await self.__field.update_async()
 
         async def __resize_str_dropdown(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__dropdown.width = self.width * 0.99
-            await self.__dropdown.update_async()
+            return await self.__dropdown.update_async()
 
         GlobalResizeHandler.add_resize_handler(
             event_id=self.uuid,

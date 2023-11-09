@@ -1,7 +1,7 @@
 import importlib
 import logging
 import xml.etree.ElementTree as ET
-from typing import Any, List, Union
+from typing import Any, List, Optional, Sequence, Union
 
 from led_interface.led_command_lib._generic_command import GenericCommand
 
@@ -9,6 +9,13 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
 LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
+
+
+class ConsecutiveCommands(list):
+    def __init__(self) -> Sequence[GenericCommand]:
+        super().__init__()
+        self.description: Optional[str] = None
+        self.short_name: Optional[str] = None
 
 
 def serialize_generic_command_program(
@@ -21,6 +28,13 @@ def serialize_generic_command_program(
         assert isinstance(_cmds, list)
 
         list_root: ET.Element = ET.Element("ConsecutiveCommands")
+
+        if isinstance(_cmds, ConsecutiveCommands):
+            if _cmds.short_name:
+                list_root.set("name", _cmds.short_name)
+            if _cmds.description:
+                list_root.text = _cmds.description
+
         for element in _cmds:
             if isinstance(element, GenericCommand):
                 element.delay_seconds = 0
@@ -37,7 +51,14 @@ def serialize_generic_command_program(
     if isinstance(cmds, GenericCommand):
         root_element.append(__serialize(cmds))
         return ET.ElementTree(root_element)
+
     elif isinstance(cmds, list):
+        if isinstance(cmds, ConsecutiveCommands):
+            if cmds.short_name:
+                root_element.set("name", cmds.short_name)
+            if cmds.description:
+                root_element.text = cmds.description
+
         for cmd in cmds:
             root_element.append(__serialize(cmd))
         return ET.ElementTree(root_element)
@@ -57,14 +78,23 @@ def deserialize_generic_command_program(
     be directly executed on after the other in the order of the list.
     """
 
-    def __deserialize(_xml_element) -> Union[GenericCommand, List[GenericCommand]]:
-        program: List[Any] = []
-        if _xml_element.tag == "LedCommandPlaylist":
+    def __deserialize(
+        _xml_element: ET.Element,
+    ) -> Union[GenericCommand, List[GenericCommand]]:
+        program: List[Any] = ConsecutiveCommands()
+        if (
+            _xml_element.tag == "LedCommandPlaylist"
+            or _xml_element.tag == "ConsecutiveCommands"
+        ):
+            if "name" in _xml_element.attrib:
+                program.short_name = _xml_element.get("name")
+
+            if _xml_element.text is not None:
+                program.description = _xml_element.text
+
             for child in _xml_element:
                 program.append(__deserialize(child))
-        elif _xml_element.tag == "ConsecutiveCommands":
-            for child in _xml_element:
-                program.append(__deserialize(child))
+
         elif _xml_element.tag == "LedCommand":
             module_name: str = _xml_element.get("module")
             class_name: str = _xml_element.get("type")
@@ -93,8 +123,8 @@ def deserialize_generic_command_program(
                         f"Unknown parameter type '{param_type}'. Expected str, bool, int, or float."
                     )
             return cmd
-        else:
-            raise AssertionError("Unknown XML-tag '{_xml_element.tag}'.")
+        # else:
+        #     raise AssertionError("Unknown XML-tag '{_xml_element.tag}'.")
         return program
 
     if isinstance(xml_root, ET.ElementTree):
