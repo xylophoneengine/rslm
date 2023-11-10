@@ -87,6 +87,7 @@ class CustomFletControl(flt.UserControl):
         self.uuid: uuid.UUID = uuid.uuid4()
         self.tooltip: str = tooltip
         self.value: Any
+        self.view: flt.Container
 
 
 # TODO: reimplement floats and integers
@@ -182,7 +183,9 @@ class IntegerInput(CustomFletControl):
             min=self.__range[0],
             max=self.__range[1],
             divisions=max(self.__range) - min(self.__range),
-            value=int((max(self.__range) - min(self.__range)) * 0.5),
+            value=int((max(self.__range) - min(self.__range)) * 0.5)
+            if self.default is None
+            else self.default,
             # width=self.width * 0.85,
             label="{value}",  # flet internally replaces {value} with slider value
         )

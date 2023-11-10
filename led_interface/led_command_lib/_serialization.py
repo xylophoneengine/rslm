@@ -1,7 +1,7 @@
 import importlib
 import logging
 import xml.etree.ElementTree as ET
-from typing import Any, List, Optional, Sequence, Union
+from typing import Any, List, Optional, Union
 
 from led_interface.led_command_lib._generic_command import GenericCommand
 
@@ -12,7 +12,7 @@ LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
 
 class ConsecutiveCommands(list):
-    def __init__(self) -> Sequence[GenericCommand]:
+    def __init__(self) -> None:
         super().__init__()
         self.description: Optional[str] = None
         self.short_name: Optional[str] = None
@@ -96,26 +96,34 @@ def deserialize_generic_command_program(
                 program.append(__deserialize(child))
 
         elif _xml_element.tag == "LedCommand":
-            module_name: str = _xml_element.get("module")
-            class_name: str = _xml_element.get("type")
-            delay_seconds: float = float(_xml_element.get("delayInSeconds"))
+            assert "module" in _xml_element.keys()
+            module_name: str = _xml_element.get(key="module")  # type: ignore
+
+            assert "type" in _xml_element.keys()
+            class_name: str = _xml_element.get("type")  # type: ignore
+
+            assert "delayInSeconds" in _xml_element.keys()
+            delay_seconds: float = float(_xml_element.get("delayInSeconds"))  # type: ignore
+
             cmd: GenericCommand = getattr(
                 importlib.import_module(module_name), class_name
             )()
             cmd.delay_seconds = delay_seconds
             for param in _xml_element:
                 param_name: str = param.tag
-                param_type: str = param.get("type")
+                assert "type" in param.keys()
+                param_type: str = param.get("type")  # type: ignore
                 if not param.text or param.text == "None":
                     LOGGER.critical(
                         "Parameter '%s' was serialized without a value.", param.tag
                     )
+                assert param.text is not None
                 if param_type == "string":
                     cmd.__setattr__(param_name, str(param.text))
                 elif param_type == "int":
                     cmd.__setattr__(param_name, int(param.text))
                 elif param_type == "float":
-                    cmd.__setattr__(param_name, int(param.text))
+                    cmd.__setattr__(param_name, float(param.text))
                 elif param_type == "bool":
                     cmd.__setattr__(param_name, bool(param.text))
                 else:

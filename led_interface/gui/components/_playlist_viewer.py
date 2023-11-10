@@ -12,6 +12,7 @@ import led_interface.led_command_lib.common as _common_commands
 import led_interface.led_command_lib.led as _led_commands
 import led_interface.led_command_lib.power as _power_commands
 import led_interface.led_command_lib.tec as _tec_commands
+from led_interface.gui._views import exit_view
 from led_interface.gui.components._input_controls import (
     BoolInput,
     CustomFletControl,
@@ -28,6 +29,7 @@ from led_interface.led_command_lib._generic_command import (
     API_CONFIG_PARAM_TYPE_STRING_ID,
     API_CONFIG_VALID_VALUES_SECTION_ID,
 )
+from led_interface.led_command_lib._serialization import ConsecutiveCommands
 
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
@@ -123,7 +125,7 @@ def _bool_input_field(
     _attr: str, default_val: Optional[bool] = False
 ) -> CustomFletControl:
     return BoolInput(
-        default_val=default_val,
+        default_val=default_val if default_val is not None else False,
         description=f"Choose a value for the '{_attr}' attribute:",
         tooltip=f"Choose a value for the '{_attr}' attribute.",
     )
@@ -423,7 +425,7 @@ class CreateGenericCommandDialog(flt.UserControl):
         return
 
     async def did_mount_async(self) -> None:
-        print("generic cmd config dialog mounted")
+        # print("generic cmd config dialog mounted")
 
         # called after component is added to the page
         async def resize(e: flt.ControlEvent) -> None:
@@ -489,6 +491,7 @@ class CreateGenericCommandDialog(flt.UserControl):
             if malformed_params:
                 await self.cmd_configurator.update_async()
                 await self.update_async()
+                assert self.page
                 await self.page.update_async()
                 return False
         return True
@@ -501,7 +504,7 @@ class Playlist(flt.UserControl):
         tracks: Optional[Union[GenericCommand, List[GenericCommand]]] = None,
     ) -> None:
         super().__init__(expand=True)
-        self.__async_lock = asyncio.Lock()
+        self._async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
         self.tracks: List[flt.Control] = []
         self.group_id: str = group
@@ -530,7 +533,7 @@ class Playlist(flt.UserControl):
         )
 
     async def get_tracks(self) -> List[flt.Control]:
-        async with self.__async_lock:
+        async with self._async_lock:
             return self.tracks
 
     def build(self) -> flt.Control:
@@ -565,8 +568,8 @@ class Playlist(flt.UserControl):
         _page.splash = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         await self.update_async()
-        if _page.floating_action_button:
-            _page.floating_action_button.visible = True
+        # if _page.floating_action_button:
+        #     _page.floating_action_button.visible = True
         await _page.update_async()
 
     async def __add_track_dialog_apply(self, e: flt.ControlEvent) -> None:
@@ -662,8 +665,8 @@ class Playlist(flt.UserControl):
             expand=True, alignment=flt.alignment.center, content=self.splash
         )
 
-        if _page.floating_action_button:
-            _page.floating_action_button.visible = False
+        # if _page.floating_action_button:
+        #     _page.floating_action_button.visible = False
 
         async def __resize(e: flt.ControlEvent) -> None:
             self.splash.height = 0.95 * e.page.height
@@ -690,7 +693,7 @@ class Playlist(flt.UserControl):
         assert self.page
         if item:
             new_track: DraggableTrack = DraggableTrack(self, item)
-            async with self.__async_lock:
+            async with self._async_lock:
                 self.tracks.append(new_track)
                 self.track_column.controls.append(new_track)
                 self.track_column.controls.append(self.__create_seperator())
@@ -702,7 +705,7 @@ class Playlist(flt.UserControl):
             )
 
     async def remove_item(self, item: DraggableTrack) -> None:
-        async with self.__async_lock:
+        async with self._async_lock:
             if item not in self.tracks:
                 return
             self.tracks.remove(item)
@@ -723,113 +726,124 @@ class Playlist(flt.UserControl):
         assert _src
         if not _src.data:
             # Draggables containing a Track are expected to have the track stored in data
-            await self.update_async()
-            return
+            return await self.update_async()
         if not isinstance(_src.data, DraggableTrack):
             # Draggables containing a Track are expected to have the track stored in data
-            await self.update_async()
-            return
+            return await self.update_async()
 
         src: DraggableTrack = _src.data
 
         if src not in self.tracks:
-            await self.update_async()
-            return
+            return await self.update_async()
 
-        if trg == self.start_indicator:
-            # user wants to move target to the very start of the list
-            src_idx: int = self.tracks.index(src)
-            if src_idx == 0:
-                await self.update_async()
-                return
+        if (
+            trg == self.start_indicator
+        ):  # user wants to move target to the very start of the list
+            async with self._async_lock:
+                src_idx: int = self.tracks.index(src)
+                if src_idx == 0:
+                    # element already at the beginning of list
+                    return await self.update_async()
 
-            self.tracks.pop(src_idx)
-            self.tracks.insert(0, src)
+                # move logical representation to beginning
+                self.tracks.pop(src_idx)
+                self.tracks.insert(0, src)
 
-            src_idx: int = self.track_column.controls.index(src)
-            self.track_column.controls.pop(src_idx)  # pop Track
-            seperator: flt.Control = self.track_column.controls.pop(
-                src_idx
-            )  # pop seperator
-            self.track_column.controls.insert(0, seperator)
-            self.track_column.controls.insert(0, src)
+                # move visual representation
+                src_idx: int = self.track_column.controls.index(src)
+                self.track_column.controls.pop(src_idx)  # pop Track
+                seperator: flt.Control = self.track_column.controls.pop(
+                    src_idx
+                )  # pop seperator
+                self.track_column.controls.insert(0, seperator)
+                self.track_column.controls.insert(0, src)
 
-            print([x.data for x in self.tracks])
-            await self.update_async()
-            return
+            # print([x.data for x in self.tracks])
+            await self.update_async(update_all=False)
+            return await self.update_async(update_all=True)
 
         if trg not in self.track_column.controls:
-            await self.update_async()
-            return
+            # exit if for some reason the target is not part of this playlist
+            return await self.update_async()
 
         src_idx: int = self.track_column.controls.index(src)
         trg_idx: int = self.track_column.controls.index(trg)
 
+        # first track is to be moved to the first seperator
         if src_idx == 0 and trg_idx == 1:
             # move first element to first place
-            await self.update_async()
-            return
+            # change nothing
+            return await self.update_async()
 
+        # last track is to be moved to the last seperator
         _len: int = len(self.track_column.controls)
         if src_idx == _len - 2 and trg_idx == _len - 1:
             # move last element to last place
-            await self.update_async()
-            return
+            # change nothing
+            return await self.update_async()
 
-        prev_track: flt.Control = self.track_column.controls[trg_idx - 1]
-        assert isinstance(prev_track, DraggableTrack)
-        # reorder visual representation
-        self.track_column.controls.pop(src_idx)
-        seperator: flt.Control = self.track_column.controls.pop(src_idx)
-        trg_idx: int = self.track_column.controls.index(
-            trg
-        )  # trg_idx might have changed
-        self.track_column.controls.insert(trg_idx + 1, seperator)
-        self.track_column.controls.insert(trg_idx + 1, src)
+        async with self._async_lock:
+            # src and trg are in playlist. the src is neither the first or last track
+            prev_track: flt.Control = self.track_column.controls[trg_idx - 1]
+            assert isinstance(prev_track, DraggableTrack)
+            # reorder visual representation
+            self.track_column.controls.pop(src_idx)
+            seperator: flt.Control = self.track_column.controls.pop(src_idx)
+            trg_idx: int = self.track_column.controls.index(
+                trg
+            )  # trg_idx might have changed
+            self.track_column.controls.insert(trg_idx + 1, seperator)
+            self.track_column.controls.insert(trg_idx + 1, src)
 
-        # reorder logical representation
-        self.tracks.pop(self.tracks.index(src))
-        self.tracks.insert(self.tracks.index(prev_track) + 1, src)
+            # reorder logical representation
+            self.tracks.pop(self.tracks.index(src))
+            self.tracks.insert(self.tracks.index(prev_track) + 1, src)
 
-        print([x.data for x in self.tracks])
-        await self.update_async()
+        # print([x.data for x in self.tracks])
+        # await self.update_async(update_all=False)
+        return await self.update_async(update_all=True)
 
     async def drag_will_accept(self, e: flt.ControlEvent) -> None:
         drag_target: flt.DragTarget = e.control
         if isinstance(drag_target.content, flt.Container):
             drag_target.content.opacity = 1.0
-            await self.update_async()
+            await self.update_async(
+                update_all=False
+            )  # do not update recursively. just opacity
         return
 
     async def on_drag_leave(self, e: flt.ControlEvent) -> None:
         drag_target: flt.DragTarget = e.control
         if isinstance(drag_target.content, flt.Container):
             drag_target.content.opacity = 0.0
-            await self.update_async()
+            await self.update_async(update_all=False)
+        return
 
     async def will_unmount_async(self) -> None:
         assert self.page
-        if self.page.floating_action_button:
-            if self.page.floating_action_button.data == self.uuid:
-                self.page.floating_action_button = None
+        # if self.page.floating_action_button:
+        #     if self.page.floating_action_button.data == self.uuid:
+        # self.page.floating_action_button = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         return await super().will_unmount_async()
 
     async def did_mount_async(self) -> None:
-        assert self.page
-        self.page.floating_action_button = flt.FloatingActionButton(
-            text="Add Item",
-            icon=flt.icons.ADD,
-            on_click=self._open_add_track_dialog,
-            data=self.uuid,
-        )
+        # assert self.page
+        # self.page.floating_action_button = flt.FloatingActionButton(
+        #     text="Add Item",
+        #     icon=flt.icons.ADD,
+        #     on_click=self._open_add_track_dialog,
+        #     data=self.uuid,
+        # )
 
-        await self.page.update_async()
+        # await self.page.update_async()
         return await super().did_mount_async()
 
-    async def update_async(self) -> None:
-        for _ in self.track_column.controls:
-            await _.update_async()
+    async def update_async(self, update_all: bool = False) -> None:
+        if update_all:
+            for _ in self.track_column.controls:
+                if isinstance(_, DraggableTrack):
+                    await _.update_async()
         return await super().update_async()
 
 
@@ -839,22 +853,21 @@ class Track(flt.UserControl):
     ) -> None:
         super().__init__()
         assert cmd
-        self.__async_lock = asyncio.Lock()
+        # self.__async_lock = asyncio.Lock()
+        self.uuid: uuid.UUID = uuid.uuid4()
         self.data: Union[List[GenericCommand], GenericCommand] = cmd
         self.view: flt.Control
         self.playlist: Playlist = playlist
         self.idx_text: flt.Ref = flt.Ref[flt.Text]()
-        self.cmd_editor: Optional[GenericCommandConfigurator] = None
+        self.cmd_editor: Optional[Union[GenericCommandConfigurator, Playlist]] = None
 
-    def _build_generic_cmd_card(
+    def __build_card(
         self,
+        short_name: str,
         icon_buttons: Optional[List[flt.Control]] = None,
-        text: Optional[str] = None,
+        text: Optional[flt.Text] = None,
     ) -> flt.Card:
-        assert isinstance(self.data, GenericCommand)
-        short_name: str = self.data.base_command
-
-        text_rows: List[flt.Text] = [
+        text_rows: List[flt.Control] = [
             flt.Text(
                 value=f"{short_name}",  # TODO implement header derivation + descriptors
                 size=20,
@@ -863,13 +876,7 @@ class Track(flt.UserControl):
         ]
 
         if text:
-            text_rows.append(
-                flt.Text(
-                    value=text,
-                    size=20,
-                    weight=flt.FontWeight.BOLD,
-                ),
-            )
+            text_rows.append(text)
 
         # self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
 
@@ -896,6 +903,7 @@ class Track(flt.UserControl):
                 controls=[flt.Row(controls=[*icon_buttons] if icon_buttons else [])],
             ),
         ]
+
         card: flt.Card = flt.Card(
             elevation=1,
             data=self,
@@ -903,16 +911,42 @@ class Track(flt.UserControl):
                 padding=7,
                 content=flt.Row(
                     alignment=flt.MainAxisAlignment.START,
-                    controls=quickinfo_display,
+                    controls=quickinfo_display,  # type: ignore
                 ),
             ),
         )
         return card
 
+    def _build_generic_cmd_card(
+        self,
+        icon_buttons: Optional[List[flt.Control]] = None,
+        text: Optional[flt.Text] = None,
+    ) -> flt.Card:
+        assert isinstance(self.data, GenericCommand)
+        short_name: str = self.data.base_command
+        return self.__build_card(
+            short_name=short_name, icon_buttons=icon_buttons, text=text
+        )
+
+    def _build_macro_card(
+        self,
+        icon_buttons: Optional[List[flt.Control]] = None,
+        text: Optional[flt.Text] = None,
+    ):
+        assert isinstance(self.data, list)
+        short_name: str = "Custom Macro"
+
+        if isinstance(self.data, ConsecutiveCommands) and self.data.short_name:
+            short_name = self.data.short_name
+
+        return self.__build_card(
+            short_name=short_name, icon_buttons=icon_buttons, text=text
+        )
+
     async def update_async(self):
         self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
         await self.idx_text.current.update_async()
-        return await super().update_async()
+        # return await super().update_async()
 
 
 class DraggableTrack(Track):
@@ -922,7 +956,7 @@ class DraggableTrack(Track):
         cmd: Union[List[GenericCommand], GenericCommand],
     ) -> None:
         super().__init__(cmd, playlist=playlist)
-        self.info_tooltip: flt.Ref = flt.Ref[flt.IconButton]()
+        self.info_text: flt.Ref = flt.Ref[flt.Text]()
 
     def __get_page(self) -> flt.Page:
         """
@@ -945,41 +979,72 @@ class DraggableTrack(Track):
                     icon=flt.icons.DELETE_ROUNDED,
                     tooltip="Delete",
                     on_click=self.__delete,
-                ),  # TODO implement
-                flt.IconButton(
-                    ref=self.info_tooltip,
-                    tooltip=str(self.data)
-                    if self.data and isinstance(self.data, GenericCommand)
-                    else None,
-                    icon=flt.icons.INFO_ROUNDED,
                 ),
+                # flt.Tooltip(
+                #     ref=self.info_tooltip,
+                #     content=flt.IconButton(
+                #         # ref=self.info_tooltip,
+                #         # tooltip=str(object=self.data),
+                #         icon=flt.icons.INFO_ROUNDED,
+                #     ),  # type: ignore
+                # ),
                 flt.IconButton(
                     icon=flt.icons.EDIT_ROUNDED,
                     tooltip="Edit",
-                    on_click=self.__edit,
-                ),  # TODO implement
+                    on_click=self.__edit_cmd,
+                ),
             ]
 
             _content = self._build_generic_cmd_card(
                 icon_buttons=actions,
+                text=flt.Text(ref=self.info_text, value=str(self.data)),
             )
+        elif isinstance(self.data, list):
+            # TODO: implement Macro editing
+            actions: List[flt.Control] = [
+                flt.IconButton(
+                    icon=flt.icons.DELETE_ROUNDED,
+                    tooltip="Delete",
+                    on_click=self.__delete,
+                ),
+                flt.IconButton(
+                    icon=flt.icons.EDIT_ROUNDED,
+                    tooltip="Edit",
+                    on_click=self.__edit_macro,
+                ),
+            ]
+            _content = self._build_macro_card(icon_buttons=actions)
+        else:
+            raise NotImplementedError()
 
-            self.view = flt.Draggable(
+        self.view: flt.Container = flt.Container(
+            flt.Draggable(
                 group=self.playlist.group_id,
                 content=flt.DragTarget(
                     group=self.playlist.group_id,
                     content=_content,
                     on_accept=self.drag_accept,
+                    # on_will_accept=self.drag_will_accept,
                 ),
                 data=self,
             )
-        elif isinstance(self.data, list):
-            # TODO: implement macro labeling project
-            # short_name: str = "Custom Macro"
-            ...
-        else:
-            raise AttributeError()
+        )
         return self.view
+
+    # async def drag_will_accept(self, e: flt.ControlEvent) -> None:
+    #     drag_target: flt.DragTarget = e.control
+    #     print(type(drag_target))
+    #     # if isinstance(drag_target.content, DraggableTrack):
+    #     drag_target.content.border = flt.border.all(2, flt.colors.RED)
+    #     await drag_target.content.update_async()
+    #     return
+
+    # async def on_drag_leave(self, e: flt.ControlEvent) -> None:
+    #     drag_target: flt.DragTarget = e.control
+    #     if isinstance(drag_target.content, DraggableTrack):
+    #         drag_target.content.view.border = flt.border.all(0, flt.colors.RED)
+    #         await drag_target.content.view.update_async()
+    #     return
 
     async def drag_accept(self, e: flt.DragTargetAcceptEvent) -> None:
         src: flt.Draggable = self.__get_page().get_control(id=e.src_id)  # type: ignore
@@ -989,6 +1054,9 @@ class DraggableTrack(Track):
         assert trg
         if not isinstance(src.data, DraggableTrack):
             return
+        if isinstance(trg.data, flt.Container):
+            trg.data.opacity = 0
+            return await trg.data.update_async()
         if not isinstance(trg.data, DraggableTrack):
             return
 
@@ -998,24 +1066,32 @@ class DraggableTrack(Track):
         if src_track == trg_track:
             return
 
-        if src_track.playlist != self.playlist:  # guard against multiple pplaylists
+        if src_track.playlist != self.playlist:  # guard against multiple playlists
             return
 
         # swap visual representation
-        tracks: List[flt.Control] = self.playlist.track_column.controls
-        src_index: Optional[int] = self.playlist.track_column.controls.index(src_track)
-        trg_index: Optional[int] = self.playlist.track_column.controls.index(trg_track)
-        tracks[src_index], tracks[trg_index] = tracks[trg_index], tracks[src_index]
+        async with self.playlist._async_lock:
+            tracks: List[flt.Control] = self.playlist.track_column.controls
+            src_index: Optional[int] = self.playlist.track_column.controls.index(
+                src_track
+            )
+            trg_index: Optional[int] = self.playlist.track_column.controls.index(
+                trg_track
+            )
+            tracks[src_index], tracks[trg_index] = tracks[trg_index], tracks[src_index]
 
-        # swap data representation
-        tracks: List[flt.Control] = await self.playlist.get_tracks()
-        src_index: Optional[int] = tracks.index(src_track)
-        trg_index: Optional[int] = tracks.index(trg_track)
+            # swap data representation
+            tracks: List[flt.Control] = self.playlist.tracks
+            src_index: Optional[int] = tracks.index(src_track)
+            trg_index: Optional[int] = tracks.index(trg_track)
 
-        tracks[src_index], tracks[trg_index] = tracks[trg_index], tracks[src_index]
+            tracks[src_index], tracks[trg_index] = tracks[trg_index], tracks[src_index]
 
-        await self.playlist.update_async()
-        return
+        await src_track.update_async()
+        await trg_track.update_async()
+        await self.playlist.track_column.update_async()
+
+        # return await self.playlist.update_async(update_all=True)
 
     async def __delete(self, e: flt.ControlEvent) -> None:
         async def __abort(e: flt.ControlEvent) -> None:
@@ -1024,8 +1100,9 @@ class DraggableTrack(Track):
 
         async def __accept(e: flt.ControlEvent) -> None:
             await self.playlist.remove_item(self)
+            await self.playlist.update_async(update_all=True)
             await self.__get_page().update_async()
-            await __abort(e)
+            return await __abort(e)
 
         _alert: flt.AlertDialog = flt.AlertDialog(
             title=flt.Text("Are you sure you want to delete this element?"),
@@ -1052,18 +1129,15 @@ class DraggableTrack(Track):
         _alert.open = True
         await self.__get_page().update_async()
 
-    async def __edit(self, _e: flt.ControlEvent) -> None:
-        async def abort_view(e: flt.ControlEvent) -> None:
-            popped: flt.View = self.page.views.pop()
-            if self.page.views:
-                top_view = self.page.views[-1]
-                return await self.page.go_async(route=top_view.route)
-            else:
-                self.page.views.append(popped)
-                return await self.page.go_async(route=popped.route)
+    async def __edit_cmd(self, _e: flt.ControlEvent) -> None:
+        assert isinstance(self.data, GenericCommand)
+
+        # print("edit cmd")
 
         async def apply_changes(e: flt.ControlEvent) -> None:
-            assert self.cmd_editor
+            assert self.cmd_editor and isinstance(
+                self.cmd_editor, GenericCommandConfigurator
+            )
             malformed_params: list[str] = await self.cmd_editor.configure_output()
             for malformed_param in malformed_params:
                 ctrl: CustomFletControl = self.cmd_editor.attr_to_ctrl_dict[
@@ -1072,35 +1146,75 @@ class DraggableTrack(Track):
                 ctrl.view.border = flt.border.all(10, flt.colors.RED)
                 await ctrl.update_async()
             if not malformed_params:
-                await self.update_async()
-                return await abort_view(e=e)
+                await exit_view(e=e)
+                return await self.update_async()
 
-        self.cmd_editor = GenericCommandConfigurator(self.data)
+        contents: List[flt.Control] = [
+            flt.AppBar(
+                title=flt.Text(f"Editing Track {self.playlist.tracks.index(self) + 1}"),
+                bgcolor=flt.colors.SURFACE_VARIANT,
+                actions=[flt.TextButton(text="Save changes.", on_click=apply_changes)],
+            ),
+        ]
 
-        self.page.views.append(
+        if self.data.sorted_param_list:
+            self.cmd_editor = GenericCommandConfigurator(self.data)
+            contents.append(self.cmd_editor)
+        else:
+            contents.append(flt.Text("This command does not contain any parameters."))
+
+        _e.page.views.append(
             flt.View(
                 route=f"edit_track_{self.data.uuid}",
                 fullscreen_dialog=False,
-                padding=0.1 * self.page.height,
-                controls=[
-                    flt.AppBar(
-                        title=flt.Text(
-                            f"Editing Track {self.playlist.tracks.index(self) + 1}"
-                        ),
-                        bgcolor=flt.colors.SURFACE_VARIANT,
-                        actions=[
-                            flt.TextButton(text="Save changes.", on_click=apply_changes)
-                        ],
-                    ),
-                    self.cmd_editor,
-                ],
+                padding=0.1 * _e.page.height,
+                controls=contents,
             )
         )
-        _e.page.on_view_pop = abort_view
-        top_view = self.page.views[-1]
-        await self.page.go_async(route=top_view.route)
+
+        # _e.page.on_route_change = __on_route_change
+        top_view = _e.page.views[-1]
+        await _e.page.go_async(route=top_view.route)
+
+    async def __edit_macro(self, _e: flt.ControlEvent) -> None:
+        assert isinstance(self.data, list)
+
+        # print("edit cmd")
+
+        async def apply_changes(e: flt.ControlEvent) -> None:
+            await self.update_async()
+            # implement proper behaviour
+            return await exit_view(e=e)
+
+        contents: List[flt.Control] = [
+            flt.AppBar(
+                title=flt.Text(f"Editing Track {self.playlist.tracks.index(self) + 1}"),
+                bgcolor=flt.colors.SURFACE_VARIANT,
+                actions=[flt.TextButton(text="Save changes.", on_click=apply_changes)],
+            ),
+        ]
+
+        self.cmd_editor = Playlist(group=f"edit_{self.uuid}", tracks=self.data)
+        contents.append(self.cmd_editor)
+
+        _e.page.views.append(
+            flt.View(
+                route=f"edit_track_{self.uuid}",
+                fullscreen_dialog=False,
+                padding=0.1 * _e.page.height,
+                controls=contents,
+            )
+        )
+
+        top_view = _e.page.views[-1]
+        await _e.page.go_async(route=top_view.route)
 
     async def update_async(self):
         if isinstance(self.data, GenericCommand):
-            self.info_tooltip.current.message = str(self.data)
+            # print("yeoh", str(self.data))
+            self.info_text.current.value = str(self.data)
+
+            await self.info_text.current.update_async()
+            await self.playlist.track_column.update_async()
+            await self.__get_page().update_async()
         return await super().update_async()

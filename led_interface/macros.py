@@ -8,13 +8,13 @@ from led_interface.led_command_lib._generic_command import (
 )
 
 
-class __Macro(_ser.ConsecutiveCommands):
-    def __init__(self) -> _tp.Sequence[GenericCommand]:
+class _Macro(_ser.ConsecutiveCommands):
+    def __init__(self) -> None:
         super().__init__()
 
 
-class SetAllLedPWM(__Macro):
-    def __init__(self, duty: int) -> _tp.Sequence[_GenericCommand]:
+class SetAllLedPWM(_Macro):
+    def __init__(self, duty: int) -> None:
         super().__init__()
         self.description = "Sets the duty cycle for all channels to the given value."
         self.short_name = "Set PWM duty cycle"
