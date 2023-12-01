@@ -16,6 +16,7 @@ from led_interface.led_command_lib import (
     cmd_carbon_copy,
     configure_generic_commands,
 )
+from led_interface.led_command_lib._command_builder import CommandBuilder
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -271,6 +272,22 @@ def _execute_command(
     """
 
     def __single(cmd: GenericCommand):
+        if cmd.needs_gamemode:
+            _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
+                enter_gamemode=True
+            )
+            with _change_mode_cmd.lock:
+                processor.input_queue.put(_change_mode_cmd)
+                timeout_occured = not cmd.lock.wait(timeout=1)
+
+            if timeout_occured:
+                LOGGER.critical("Unable to aquire gamemode due to timeouts")
+                raise RuntimeError("Unable to aquire gamemode")
+
+            if cmd.execution_successful():
+                LOGGER.critical("Unable to aquire gamemode due to hardware error")
+                raise RuntimeError("Unable to aquire gamemode due to hardware error")
+
         with cmd.lock:
             processor.input_queue.put(cmd)
             timeout_occured: bool = not cmd.lock.wait(timeout=1)
@@ -296,7 +313,24 @@ def _execute_command(
                 str(cmd),
             )
             cmd.timed_out.set()
-            return
+
+        if cmd.needs_gamemode:
+            _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
+                enter_gamemode=False
+            )
+            with _change_mode_cmd.lock:
+                processor.input_queue.put(_change_mode_cmd)
+                timeout_occured = not cmd.lock.wait(timeout=1)
+
+            if timeout_occured:
+                LOGGER.critical("Unable to disable gamemode due to timeouts")
+                raise RuntimeError("Unable to disable gamemode")
+
+            if cmd.execution_successful():
+                LOGGER.critical("Unable to disable gamemode due to hardware error")
+                raise RuntimeError("Unable to disable gamemode due to hardware error")
+
+        return
 
     def __multiple(_cmds: Union[GenericCommand, List[GenericCommand]]):
         if isinstance(_cmds, GenericCommand):

@@ -144,7 +144,6 @@ DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
             valid_values = [0, 1000]
 
         [API.LED.value]
-            # TODO: find out what this is. TODO: spec validation on init
             type = "string"
 
     [API.POWER]
@@ -188,7 +187,6 @@ DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
 
     [API.FAKE]
         # a library with fake commands for testing purposes
-        # TODO: remove section once deployed
         custom_commands = ["fake custom_command"]
 
         [API.FAKE.string]

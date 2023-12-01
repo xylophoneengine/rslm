@@ -22,7 +22,12 @@ class _BaseTecCommand(_GenericCommand):
         ordered_param_name_list: _tp.List[str] = [],
         needs_gamemode: bool = False,
     ):
-        super().__init__(base_command, ordered_param_name_list, needs_gamemode)
+        super().__init__(
+            base_command=base_command,
+            ordered_param_name_list=ordered_param_name_list,
+            needs_gamemode=needs_gamemode,
+            advanced_usage=False,
+        )
         self._config_section_name = _CONFIG_SECTION_ID
 
 
@@ -122,6 +127,7 @@ class TecTemp(_BaseTecCommand):
 class TecStart(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec start", [], True)
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -138,6 +144,7 @@ class TecStart(_BaseTecCommand):
 class TecStop(_BaseTecCommand):
     def __init__(self):
         super().__init__("tec stop", [], True)
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg

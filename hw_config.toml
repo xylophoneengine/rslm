@@ -144,7 +144,6 @@
             valid_values = [0, 1000]
 
         [API.LED.value]
-            # TODO: find out what this is. TODO: spec validation on init
             type = "string"
 
     [API.POWER]
@@ -179,8 +178,8 @@
         
         [API.TEC.ch]
             # LED channel as known by LED driver
-            type = "integer"
-            valid_values = [1, 2]
+            type = "string"
+            valid_values = ["1", "2"]
 
         [API.TEC.temp]
             # LED channel as known by LED driver
@@ -188,7 +187,6 @@
 
     [API.FAKE]
         # a library with fake commands for testing purposes
-        # TODO: remove section once deployed
         custom_commands = ["fake custom_command"]
 
         [API.FAKE.string]

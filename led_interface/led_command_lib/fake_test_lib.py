@@ -18,7 +18,12 @@ class BaseFakeCommand(GenericCommand):
         ordered_param_name_list: List[str] = [],
         needs_gamemode: bool = False,
     ):
-        super().__init__(base_command, ordered_param_name_list, needs_gamemode)
+        super().__init__(
+            base_command=base_command,
+            ordered_param_name_list=ordered_param_name_list,
+            needs_gamemode=needs_gamemode,
+            advanced_usage=False,
+        )
         self._config_section_name = CONFIG_SECTION_ID
 
 

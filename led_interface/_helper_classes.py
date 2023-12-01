@@ -1,7 +1,7 @@
 import logging
 
 # import threading
-from typing import Any, List, Optional, Union
+from typing import List, Optional, Union
 
 from led_interface import CmdExecutor
 from led_interface._executor import _execute_command
@@ -101,15 +101,48 @@ class LedControl:
         cmd: GenericCommand = CommandBuilder.led_pwm(channel=channel, duty=duty)
         return self.__execute_single_cmd(cmd)
 
-    def led_current(
+    def advanced_led_pwm(
+        self, bus: int, addr: str, ch: str, duty: int
+    ) -> Optional[GenericCommand]:
+        cmd: GenericCommand = CommandBuilder.advanced_led_pwm(
+            bus=bus,
+            addr=addr,
+            ch=ch,
+            duty=duty,
+        )
+        return self.__execute_single_cmd(cmd)
+
+    def led_current(self, channel: int, current: int) -> Optional[GenericCommand]:
+        cmd: GenericCommand = CommandBuilder.led_current(
+            channel=channel, current=current
+        )
+        return self.__execute_single_cmd(cmd=cmd)
+
+    def advanced_led_current(
         self,
         bus: int,
         addr: str,
         ch: str,
         current: int,
     ) -> Optional[GenericCommand]:
-        cmd: GenericCommand = CommandBuilder.led_current(
+        cmd: GenericCommand = CommandBuilder.advanced_led_current(
             bus=bus, addr=addr, ch=ch, current=current
+        )
+        return self.__execute_single_cmd(cmd)
+
+    def led_freq(self, channel: int, freq: int) -> Optional[GenericCommand]:
+        cmd: GenericCommand = CommandBuilder.led_freq(channel=channel, freq=freq)
+        return self.__execute_single_cmd(cmd=cmd)
+
+    def advanced_led_freq(
+        self,
+        bus: int,
+        addr: str,
+        ch: str,
+        freq: int,
+    ) -> Optional[GenericCommand]:
+        cmd: GenericCommand = CommandBuilder.advanced_led_freq(
+            bus=bus, addr=addr, ch=ch, freq=freq
         )
         return self.__execute_single_cmd(cmd)
 
@@ -122,12 +155,11 @@ class LedControl:
         return self.__execute_single_cmd(cmd, privileged=True)
 
     def led_driver_dac(
-        self, bus: int, addr: str, ch: str, value: Any
+        self, bus: int, addr: str, ch: str, value: str
     ) -> Optional[GenericCommand]:
         cmd: GenericCommand = CommandBuilder.led_driver_dac(
             bus=bus, addr=addr, ch=ch, value=value
         )
-        # TODO: find out which type value is
         return self.__execute_single_cmd(cmd, privileged=True)
 
     def led_enable(self, board: int) -> Optional[GenericCommand]:

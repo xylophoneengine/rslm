@@ -1,5 +1,4 @@
 import logging
-from typing import Any
 
 from led_interface.led_command_lib import common as _common
 from led_interface.led_command_lib import led as _led
@@ -99,6 +98,19 @@ class CommandBuilder:
         return cmd
 
     @staticmethod
+    def advanced_led_pwm(
+        bus: int, addr: str, ch: str, duty: int, delay_seconds: float = 0.0
+    ) -> GenericCommand:
+        CommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.AdvancedLedPwm()
+        cmd.bus = bus
+        cmd.addr = addr
+        cmd.ch = ch
+        cmd.duty = duty
+        cmd.delay_seconds = delay_seconds
+        return cmd
+
+    @staticmethod
     def led_freq(channel: int, freq: int, delay_seconds: float = 0.0) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedFreq()
@@ -108,11 +120,35 @@ class CommandBuilder:
         return cmd
 
     @staticmethod
+    def advanced_led_freq(
+        bus: int, addr: str, ch: str, freq: int, delay_seconds: float = 0.0
+    ) -> GenericCommand:
+        CommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.AdvancedLedFreq()
+        cmd.bus = bus
+        cmd.addr = addr
+        cmd.ch = ch
+        cmd.duty = freq
+        cmd.delay_seconds = delay_seconds
+        return cmd
+
+    @staticmethod
     def led_current(
-        bus: int, addr: str, ch: str, current: int, delay_seconds: float = 0.0
+        channel: int, current: int, delay_seconds: float = 0.0
     ) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedCurrent()
+        cmd.channel = channel
+        cmd.current = current
+        cmd.delay_seconds = delay_seconds
+        return cmd
+
+    @staticmethod
+    def advanced_led_current(
+        bus: int, addr: str, ch: str, current: int, delay_seconds: float = 0.0
+    ) -> GenericCommand:
+        CommandBuilder.__assert_config_status()
+        cmd: GenericCommand = _led.AdvancedLedCurrent()
         cmd.bus = bus
         cmd.addr = addr
         cmd.ch = ch
@@ -135,7 +171,7 @@ class CommandBuilder:
 
     @staticmethod
     def led_driver_dac(
-        bus: int, addr: str, ch: str, value: Any, delay_seconds: float = 0.0
+        bus: int, addr: str, ch: str, value: str, delay_seconds: float = 0.0
     ) -> GenericCommand:
         CommandBuilder.__assert_config_status()
         cmd: GenericCommand = _led.LedDriverDac()
@@ -143,7 +179,6 @@ class CommandBuilder:
         cmd.addr = addr
         cmd.ch = ch
         cmd.value = value
-        # TODO: find out which type value is
         cmd.delay_seconds = delay_seconds
         return cmd
 

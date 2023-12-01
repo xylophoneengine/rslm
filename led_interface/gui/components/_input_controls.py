@@ -90,7 +90,7 @@ class CustomFletControl(flt.UserControl):
         self.view: flt.Container
 
 
-# TODO: reimplement floats and integers
+# TODO: Consider improving floats and integers
 class IntegerInput(CustomFletControl):
     def __init__(
         self,
@@ -198,7 +198,7 @@ class IntegerInput(CustomFletControl):
 
             if self.on_change:
                 await execute_handler(self.on_change, e)
-            return await e.page.update_async()
+            return await e.control.update_async()
 
         self.__slider.on_change = _slider_change
 
@@ -243,8 +243,8 @@ class IntegerInput(CustomFletControl):
                 self.__field.value = str(self.value)
             if self.on_change:
                 await execute_handler(self.on_change, e)
-            await self.__field.update_async()
-            return await e.page.update_async()
+            return await self.__field.update_async()
+            # return await e.page.update_async()
 
         async def _field_change(e: flt.ControlEvent) -> None:
             try:
@@ -267,8 +267,8 @@ class IntegerInput(CustomFletControl):
                 self.value = int(e.control.value)
             if self.on_change:
                 await execute_handler(self.on_change, e)
-            await self.__slider.update_async()
-            return await e.page.update_async()
+            return await self.__slider.update_async()
+            # return await e.page.update_async()
 
         self.__slider.on_change = _slider_change
         self.__field.on_change = _field_change

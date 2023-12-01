@@ -66,6 +66,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         base_command: str,
         ordered_param_name_list: List[str] = [],
         needs_gamemode: bool = False,
+        advanced_usage: bool = True,
     ):
         # if self.__class__ is GenericCommand:
         #     LOGGER.critical("GenericCommand is an abstract class. Please subtype.")
@@ -125,6 +126,12 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             command in a series of commands. The idea is that the user can create a list of commands
             and that a command executor takes that list, waits for X seconds, then executes a
             command, and repeating this process.
+        """
+
+        self.advanced_usage: bool = advanced_usage
+        """
+            boolean field that indicates if the commands is meant for advanced users that know
+            how to handle the actual hardware.
         """
 
     def set_cmd_as_executed(self):
@@ -482,7 +489,6 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         _cmd.delay_seconds = self.delay_seconds
         for attr in self.sorted_param_list:
             _cmd.__setattr__(attr, self.__getattribute__(attr))
-        print("yeih")
         return _cmd
 
 

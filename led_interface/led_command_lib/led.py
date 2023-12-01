@@ -22,7 +22,12 @@ class _BaseLedCommand(_GenericCommand):
         ordered_param_name_list: _tp.List[str] = [],
         needs_gamemode: bool = False,
     ):
-        super().__init__(base_command, ordered_param_name_list, needs_gamemode)
+        super().__init__(
+            base_command=base_command,
+            ordered_param_name_list=ordered_param_name_list,
+            needs_gamemode=needs_gamemode,
+            advanced_usage=False,
+        )
         self._config_section_name = _CONFIG_SECTION_ID
 
 
@@ -45,6 +50,7 @@ class LedVersion(_BaseLedCommand):
         super().__init__("led version", ["bus", "addr"])
         self.bus: _tp.Optional[int] = None
         self.addr: _tp.Optional[str] = None
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -96,6 +102,7 @@ class LedConfig(_BaseLedCommand):
         super().__init__("led config", ["bus", "addr"])
         self.bus: _tp.Optional[int] = None
         self.addr: _tp.Optional[str] = None
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -157,6 +164,36 @@ class LedPwm(_BaseLedCommand):
         raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
 
 
+class AdvancedLedPwm(_BaseLedCommand):
+    """
+    This class wraps the 'led pwm' command which adjusts the duty cycle of a given channel
+    The hardware either returns 'ok' or 'not ok'.
+    """
+
+    def __init__(self):
+        super().__init__("led pwm", ["bus", "addr", "ch", "duty"])
+        self.bus: _tp.Optional[int] = None
+        self.addr: _tp.Optional[str] = None
+        self.ch: _tp.Optional[str] = None
+        self.duty: _tp.Optional[int] = None
+        self.advanced_usage = True
+
+    def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
+        self._hw_return_val = msg
+        self._hw_return_val_dict = {"msg": msg}
+        if _msg == "ok":
+            self._execution_successful_flag.set()
+        elif _msg == "wrongchannel":
+            self._execution_successful_flag.clear()
+        elif _msg == "invalidbusoraddress":
+            self._execution_successful_flag.clear()
+        else:
+            raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
+        self._execution_successful_flag.set()
+
+
 class LedFreq(_BaseLedCommand):
     """
     This class wraps the 'led freq' command which adjusts the frequency of a given channel
@@ -167,6 +204,37 @@ class LedFreq(_BaseLedCommand):
         super().__init__("led freq", ["channel", "freq"])
         self.channel: _tp.Optional[int] = None
         self.freq: _tp.Optional[int] = None
+
+    def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        _msg: str = msg.replace("\n", "").replace("\r", "")
+        self._hw_return_val = _msg
+        self._hw_return_val_dict = {"msg": _msg}
+        _msg = _msg.replace(" ", "")
+        if "notok" == _msg:
+            self._execution_successful_flag.clear()
+            return
+
+        if "ok" == _msg:
+            self._execution_successful_flag.set()
+            return
+
+        raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
+
+
+class AdvancedLedFreq(_BaseLedCommand):
+    """
+    This class wraps the 'led freq' command which adjusts the frequency of a given channel
+    The hardware either returns 'ok' or 'not ok'.
+    """
+
+    def __init__(self):
+        super().__init__("led freq", ["bus", "addr", "ch", "freq"])
+        self.bus: _tp.Optional[int] = None
+        self.addr: _tp.Optional[str] = None
+        self.ch: _tp.Optional[str] = None
+        self.freq: _tp.Optional[int] = None
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -198,7 +266,39 @@ class LedCurrent(_BaseLedCommand):
     """
 
     def __init__(self):
+        super().__init__("led current", ["channel", "current"])
+        self.channel: _tp.Optional[int] = None
+        self.current: _tp.Optional[int] = None
+
+    def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
+        self._hw_return_val = msg
+        self._hw_return_val_dict = {"msg": msg}
+        if _msg == "ok":
+            self._execution_successful_flag.set()
+        elif _msg == "notok":
+            self._execution_successful_flag.clear()
+        else:
+            raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
+        self._execution_successful_flag.set()
+
+
+class AdvancedLedCurrent(_BaseLedCommand):
+    """
+    This class wraps the 'led current' command, which adjust the current of a LED specified by bus,
+    address and channel.
+
+    Expected hardware results are either:
+
+        * 'ok'
+        * 'wrong channel'
+        * 'invalid bus or address'
+    """
+
+    def __init__(self):
         super().__init__("led current", ["bus", "addr", "ch", "current"])
+        self.advanced_usage = True
         self.bus: _tp.Optional[int] = None
         self.addr: _tp.Optional[str] = None
         self.ch: _tp.Optional[str] = None
@@ -264,8 +364,7 @@ class LedDriverDac(_BaseLedCommand):
         self.bus: _tp.Optional[int] = None
         self.addr: _tp.Optional[str] = None
         self.ch: _tp.Optional[str] = None
-        self.value: _tp.Any = None
-        # TODO: find out which type value is
+        self.value: _tp.Optional[str] = None  # TODO: Test with actual hardware
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -329,6 +428,7 @@ class LedRescan(_BaseLedCommand):
 
     def __init__(self):
         super().__init__("led rescan", [], needs_gamemode=False)
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         match = _re.search(
@@ -366,6 +466,7 @@ class LedStatus(_BaseLedCommand):
 
     def __init__(self):
         super().__init__("led status", [], needs_gamemode=False)
+        self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
         output = {}
