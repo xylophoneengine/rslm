@@ -6,10 +6,7 @@ from led_interface.gui.components import Playlist as __Playlist
 from led_interface.gui.components._playlist_viewer import (
     GenericCommandConfigurator as __GenericCommandConfigurator,
 )
-from led_interface.gui.routes.ROUTES import ROOT_ROUTE
 from led_interface.led_command_lib.led import AdvancedLedCurrent as __AdvancedLedCurrent
-
-ROUTE: str = ROOT_ROUTE
 
 
 def __construct_landing_page(page: _flt.Page) -> _flt.Column:
@@ -95,10 +92,10 @@ def __construct_landing_page(page: _flt.Page) -> _flt.Column:
     )
 
 
-def create_view(page: _flt.Page) -> _flt.View:
+def create_view(page: _flt.Page, route: str) -> _flt.View:
     content_pane: _flt.Column = __construct_landing_page(page)
     root_view: _flt.View = _flt.View(
-        route=ROUTE,
+        route=route,
         controls=[
             _flt.Row(
                 expand=True,

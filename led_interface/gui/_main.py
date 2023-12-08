@@ -8,10 +8,7 @@ import uvicorn
 from fastapi import FastAPI
 
 import led_interface.gui._resize_handler as GlobalResizeHandler
-from led_interface.gui._views import exit_view
-from led_interface.gui.routes.route_management import (  # create_monitoring_view,; create_root_view,
-    register_routes,
-)
+from led_interface.gui.routes import exit_view, register_routes
 from led_interface.led_command_lib import configure_generic_commands
 
 LOGGER = logging.getLogger("flet_core")
@@ -45,6 +42,8 @@ def start_gui_as_standalone() -> None:
 def start_as_webserver(host: Optional[str] = None, port: int = 8001) -> None:
     app = FastAPI()
 
+    # REST API endpoints to be defined here.
+    # TODO find out how to import endpoints
     @app.get("/hello")
     async def read_root():
         return {"Hello": "World"}

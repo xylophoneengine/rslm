@@ -13,7 +13,6 @@ import led_interface.led_command_lib.led as _led_commands
 import led_interface.led_command_lib.power as _power_commands
 import led_interface.led_command_lib.tec as _tec_commands
 import led_interface.macros as _macros
-from led_interface.gui._views import exit_view
 from led_interface.gui.components._input_controls import (
     BoolInput,
     CustomFletControl,
@@ -21,6 +20,7 @@ from led_interface.gui.components._input_controls import (
     IntegerInput,
     StringInput,
 )
+from led_interface.gui.routes import exit_view
 from led_interface.led_command_lib import GenericCommand, cmd_carbon_copy
 from led_interface.led_command_lib._generic_command import (
     API_CONFIG_PARAM_TYPE_BOOL_ID,

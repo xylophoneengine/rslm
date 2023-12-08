@@ -1,17 +1,33 @@
 import flet as _flt
 
-from led_interface.gui.routes.ROUTES import MONITOR_ROUTE
+import led_interface.macros as __macros
+from led_interface.gui.components import Playlist as __Playlist
 
-ROUTE: str = MONITOR_ROUTE
 
+def create_view(page: _flt.Page, route: str) -> _flt.View:
+    playlist: __Playlist = __Playlist(
+        edit_mode=False,
+        tracks=[
+            __macros.SetAllLedPWM(duty=100),  # type: ignore
+            *__macros.SetAllLedPWM(duty=100),
+        ],
+    )
 
-def create_view(page: _flt.Page) -> _flt.View:
     view: _flt.View = _flt.View(
-        route=ROUTE,
+        route=route,
         controls=[
             _flt.Row(
                 expand=True,
-                controls=[_flt.Text("TODO: Implement Monitoring")],
+                controls=[
+                    _flt.Column(
+                        expand=True,
+                        controls=[
+                            _flt.Text("TODO: Implement Monitoring"),
+                            _flt.Text("Sample non editable playlist here:"),
+                            playlist,
+                        ],
+                    ),
+                ],
             )
         ],
     )
