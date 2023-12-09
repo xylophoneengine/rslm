@@ -4,7 +4,7 @@ import logging
 from typing import List, Optional, Union
 
 from led_interface import CmdExecutor
-from led_interface._executor import _execute_command
+from led_interface._executor import execute_cmd
 from led_interface.led_command_lib import CommandBuilder, GenericCommand
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -24,38 +24,7 @@ class LedControl:
     def __execute_cmd(
         self, cmd: Union[GenericCommand, List[GenericCommand]]
     ) -> Union[GenericCommand, List[GenericCommand]]:
-        def __single(_cmd: GenericCommand):
-            _cmd.is_valid()
-
-        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]):
-            if isinstance(_cmd, GenericCommand):
-                __single(_cmd)
-            elif isinstance(_cmd, list):
-                for _c in _cmd:
-                    __multiple(_c)
-            else:
-                raise TypeError(
-                    "Only GenericCommands and List[GenericCommand] are supported."
-                )
-
-        try:
-            __multiple(cmd)
-        except (AssertionError, AttributeError) as e:
-            LOGGER.exception("LedConfig command not configured correctly")
-            LOGGER.critical(e)
-            raise e
-        except Exception as e:
-            LOGGER.exception("Encountered unexpected exception.")
-            raise e
-        else:
-            # _t: threading.Thread = create_command_execution_thread(
-            #     processor=self.executor, cmd=cmd
-            # )
-            # _t.setDaemon(True)
-            # _t.start()
-            # _t.join()
-            _execute_command(processor=self.executor, cmd=cmd)
-            return cmd  # if cmd.get_cmd_result_as_str() else None
+        return execute_cmd(executor=self.executor, cmd=cmd)
 
     def __execute_privileged_cmd(self, cmd: GenericCommand) -> Optional[GenericCommand]:
         try:

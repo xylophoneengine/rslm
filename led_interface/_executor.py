@@ -2,7 +2,7 @@ import logging
 import threading
 from queue import Empty, Queue
 from time import perf_counter, sleep
-from typing import Callable, List, Optional, Sequence, Tuple, Union
+from typing import Callable, List, Optional, Sequence, Union
 
 import tomllib_python311
 from led_interface.__sigint_handling import SIGINT_RECEIVED
@@ -255,7 +255,7 @@ class CmdExecutor:
         return True if self.__running else False
 
 
-def _execute_command(
+def execute_command_w_logging(
     processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 ) -> None:
     """helper method which simplifies the execution
@@ -369,6 +369,37 @@ def _execute_command(
 #     return _t
 
 
+def execute_cmd(
+    executor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
+) -> Union[GenericCommand, List[GenericCommand]]:
+    def __single(_cmd: GenericCommand):
+        _cmd.is_valid()
+
+    def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]):
+        if isinstance(_cmd, GenericCommand):
+            __single(_cmd)
+        elif isinstance(_cmd, list):
+            for _c in _cmd:
+                __multiple(_c)
+        else:
+            raise TypeError(
+                "Only GenericCommands and List[GenericCommand] are supported."
+            )
+
+    try:
+        __multiple(cmd)
+    except (AssertionError, AttributeError) as e:
+        LOGGER.exception("LedConfig command not configured correctly")
+        LOGGER.critical(e)
+        raise e
+    except Exception as e:
+        LOGGER.exception("Encountered unexpected exception.")
+        raise e
+    else:
+        execute_command_w_logging(processor=executor, cmd=cmd)
+        return cmd
+
+
 class CommandPlayer:
     """
     This class is to be used in combination with a ```CmdExecutor``` to execute ```GenericCommands```
@@ -416,6 +447,8 @@ class CommandPlayer:
         self.__playing: bool = False
         """stores true if the player is currently running"""
 
+        self.prev_results: Optional[Union[GenericCommand, List[GenericCommand]]] = None
+
     def __execute_cmd(self) -> None:
         def __check_if_execution_failed(
             _cmd: Union[GenericCommand, List[GenericCommand]]
@@ -451,7 +484,8 @@ class CommandPlayer:
             cmd_copy = cmd_carbon_copy(
                 _cmd
             )  # reset object if it was already previously executed
-            _execute_command(_player, cmd_copy)
+            execute_command_w_logging(_player, cmd_copy)
+            self.prev_results = cmd_copy
             return __check_if_execution_failed(cmd_copy)
 
         failure_status: bool = __execute(self.player, self.next_track)
@@ -507,6 +541,7 @@ class CommandPlayer:
         self.__playing = False
         self.next_track = self.playlist[0]
         self.next_track_id = 0
+        self.prev_results = None
 
     def next(self) -> None:
         if self.timer:
@@ -548,11 +583,17 @@ class CommandPlayer:
 
         self.__start_timer()
 
-    def next_command(self) -> Tuple[int, Union[GenericCommand, List[GenericCommand]]]:
+    def next_command(self) -> Union[GenericCommand, List[GenericCommand]]:
         """
         returns the next track and its index in the playlist
         """
-        return self.next_track_id, self.next_track
+        return cmd_carbon_copy(self.next_track)
+
+    def next_command_idx(self) -> int:
+        """
+        returns the next track and its index in the playlist
+        """
+        return self.next_track_id
 
     def is_playing(self) -> bool:
         return True if self.__playing else False
@@ -580,3 +621,6 @@ class CommandPlayer:
             )
 
         return __multiple(cmd)
+
+    def get_playlist(self) -> Union[GenericCommand, List[GenericCommand]]:
+        return cmd_carbon_copy(self.playlist)

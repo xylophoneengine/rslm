@@ -930,6 +930,10 @@ class Track(flt.UserControl):
         self.idx_text: flt.Ref = flt.Ref[flt.Text]()
         self.cmd_editor: Optional[Union[GenericCommandConfigurator, Playlist]] = None
         self.info_text: flt.Ref = flt.Ref[flt.Text]()
+        self.card: flt.Ref = flt.Ref[flt.Card]()
+        self.is_highlighted: bool = False
+        self.card_default_color: str = flt.colors.BLACK
+        self.highlight_color: str = flt.colors.BLUE_ACCENT_700
 
     def __build_card(
         self,
@@ -975,6 +979,8 @@ class Track(flt.UserControl):
         ]
 
         card: flt.Card = flt.Card(
+            ref=self.card,
+            color=self.card_default_color,
             elevation=1,
             data=self,
             content=flt.Container(
@@ -985,6 +991,7 @@ class Track(flt.UserControl):
                 ),
             ),
         )
+
         return card
 
     def _build_generic_cmd_card(
@@ -1110,6 +1117,21 @@ class Track(flt.UserControl):
             data=self,
         )
         return self.view
+
+    async def toggle_highlight(self, e: Optional[flt.Control] = None) -> None:
+        if not self.is_highlighted:
+            self.card.current.color = self.highlight_color
+        else:
+            self.card.current.color = self.card_default_color
+        self.is_highlighted = not self.is_highlighted
+        if e is not None:
+            assert e.page
+            await self.card.current.update_async()
+            await e.page.update_async()
+
+    async def reset_highlight(self, e: Optional[flt.Control] = None) -> None:
+        if self.is_highlighted:
+            await self.toggle_highlight(e=e)
 
 
 class DraggableTrack(Track):

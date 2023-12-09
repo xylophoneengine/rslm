@@ -83,6 +83,7 @@ class InitLeds(_Macro):
         default_current: int = 1000,
         default_freq: int = 2000,
         default_duty_cycle: int = 0,
+        preconstruct: bool = False,
     ) -> None:
         super().__init__()
         self.description = "This macro initializes the LEDs by initialising the TEC controllers, starting them and turning all LED outputs off."  # noqa: E501
@@ -92,6 +93,9 @@ class InitLeds(_Macro):
         self.default_current: int = default_current
         self.default_freq: int = default_freq
         self.default_duty_cycle: int = default_duty_cycle
+
+        if preconstruct:
+            self.construct()
 
     def construct(self) -> None:
         super().construct()

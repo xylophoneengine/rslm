@@ -13,13 +13,13 @@ from flet import icons as _icons
 APP_ROOT_ROUTE: str = "/"
 __ROOT_ROUTE: str = APP_ROOT_ROUTE
 __MONITOR_ROUTE: str = "/monitor"
-# __PLAYGROUND_ROUTE: str = "/playground"
+__PLAYGROUND_ROUTE: str = "/playground"
 
 # MAP ROUTES TO THEIR PYTHON MODULE
 ALL_ROUTES: _tp.Dict[str, str] = {
     __ROOT_ROUTE: "led_interface.gui.routes.root",
     __MONITOR_ROUTE: "led_interface.gui.routes.monitor",
-    # __PLAYGROUND_ROUTE: "led_interface.gui.routes.playground",
+    __PLAYGROUND_ROUTE: "led_interface.gui.routes.playground",
 }
 """
     This dictionary maps routes to their respective Python modules in which implements the WebApp
@@ -45,33 +45,27 @@ ALL_ROUTES: _tp.Dict[str, str] = {
         return view
 """
 
-# MAP NAVRAIL ICON BUTTONS TO THE RESPECTIVE ROUTE
-ROUTE_NAVIGATIONRAIL_DESTINATIONS: _tp.Dict[_NavigationRailDestination, str] = {
-    # ROOT
-    _NavigationRailDestination(
-        icon=_icons.HOME,
-        selected_icon=_icons.HOME,
-        label="",
-    ): __ROOT_ROUTE,
-    # MONITOR
-    _NavigationRailDestination(
-        icon=_icons.MONITOR,
-        selected_icon=_icons.MONITOR,
-        label="",
-    ): __MONITOR_ROUTE,
+
+# default icon if no icon is provided for each destination
+DEFAULT_ICON = _icons.CHECK_BOX
+
+# Map which icon to use for each destination
+ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
+    __ROOT_ROUTE: _icons.HOME,
+    __MONITOR_ROUTE: _icons.MONITOR,
+    __PLAYGROUND_ROUTE: _icons.PLACE,
 }
 
 
-# DO NOT POPULATE THIS DICT. IT WILL BE AUTOMATICALLY POPULATED DURING RUNTIME
-ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = {}
-
-
 async def change_route(new_route: str, page: _flt.Page) -> None:
+    assert hasattr(page, "ROUTE_TO_VIEWS")
+    ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = getattr(page, "ROUTE_TO_VIEWS")
     assert new_route in ROUTE_TO_VIEWS
     assert ROUTE_TO_VIEWS[new_route]
-    page.views.remove(
-        ROUTE_TO_VIEWS[new_route]
-    )  # remove wherever it is in list if at all
+    if ROUTE_TO_VIEWS[new_route] in page.views:
+        page.views.remove(
+            ROUTE_TO_VIEWS[new_route]
+        )  # remove wherever it is in list if at all
     page.views.append(
         ROUTE_TO_VIEWS[new_route]
     )  # add it to top. top views are the one rendered
@@ -80,7 +74,7 @@ async def change_route(new_route: str, page: _flt.Page) -> None:
 
 async def register_routes(page: _flt.Page) -> None:
     rail = create_navigation_rail(page, select_idx=None)
-
+    ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = {}
     for route, module_fqdn in ALL_ROUTES.items():
         module = _importlib.import_module(module_fqdn)
         assert hasattr(
@@ -93,6 +87,7 @@ async def register_routes(page: _flt.Page) -> None:
         ROUTE_TO_VIEWS[route] = view
 
     page.views.extend(ROUTE_TO_VIEWS.values())
+    setattr(page, "ROUTE_TO_VIEWS", ROUTE_TO_VIEWS)
     await change_route(APP_ROOT_ROUTE, page)
 
 
@@ -121,6 +116,11 @@ async def __on_rail_change(e: _flt.ControlEvent) -> None:
     assert isinstance(e.control, _flt.NavigationRail)
     assert e.control.destinations
     assert e.control.selected_index is not None
+    assert hasattr(e.page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS")
+
+    ROUTE_NAVIGATIONRAIL_DESTINATIONS: _tp.Dict[
+        _NavigationRailDestination, str
+    ] = getattr(e.page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS")
     selected_destination: _flt.NavigationRailDestination = e.control.destinations[
         e.control.selected_index
     ]
@@ -133,7 +133,7 @@ async def __on_rail_change(e: _flt.ControlEvent) -> None:
         However, in version flet==0.14.0 there seems to be a bug where coloring is sticky and
         does not always correspond to the actually selected route.
     """
-    return await e.control.update_async()
+    return await e.page.update_async()
 
 
 def create_navigation_rail(
@@ -157,6 +157,26 @@ def create_navigation_rail(
     )
     expert_mode_switch.on_change = __expert_mode_state_change
 
+    destinations: _tp.List[_NavigationRailDestination] = []
+    ROUTE_NAVIGATIONRAIL_DESTINATIONS: _tp.Dict[_NavigationRailDestination, str] = {}
+    for route in ALL_ROUTES:
+        try:
+            icon = ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS[route]
+        except KeyError:
+            icon = DEFAULT_ICON
+
+        destination: _NavigationRailDestination = _NavigationRailDestination(
+            icon=icon,
+            selected_icon=icon,
+            label="",
+        )
+        ROUTE_NAVIGATIONRAIL_DESTINATIONS[destination] = route
+        destinations.append(destination)
+
+    setattr(
+        page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS", ROUTE_NAVIGATIONRAIL_DESTINATIONS
+    )
+
     rail: _flt.NavigationRail = _flt.NavigationRail(
         selected_index=select_idx,
         label_type=_flt.NavigationRailLabelType.ALL,
@@ -164,7 +184,7 @@ def create_navigation_rail(
         extended=False,
         min_extended_width=10,
         trailing=_flt.Column(controls=[expert_mode_switch, expert_mode_indicator]),
-        destinations=list(ROUTE_NAVIGATIONRAIL_DESTINATIONS),
+        destinations=destinations,
     )
 
     rail.on_change = __on_rail_change

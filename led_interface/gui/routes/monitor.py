@@ -24,6 +24,10 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                         controls=[
                             _flt.Text("TODO: Implement Monitoring"),
                             _flt.Text("Sample non editable playlist here:"),
+                            _flt.TextButton(
+                                text="Highlight a track",
+                                on_click=playlist.tracks[1].toggle_highlight,
+                            ),
                             playlist,
                         ],
                     ),

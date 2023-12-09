@@ -7,7 +7,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from abc import ABCMeta, abstractmethod
 from os.path import abspath, isfile
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import tomllib_python311 as tomllib
 
@@ -514,13 +514,15 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
 
 
 def cmd_carbon_copy(
-    cmd: Union[GenericCommand, List[GenericCommand]]
+    cmd: Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]
 ) -> Union[GenericCommand, List[GenericCommand]]:
     def __single(_cmd: GenericCommand) -> GenericCommand:
         return _cmd._carbon_copy()
 
     def __multiple(
-        _cmd: Union[GenericCommand, List[GenericCommand]]
+        _cmd: Union[
+            GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]
+        ]
     ) -> Union[GenericCommand, List[GenericCommand]]:
         if isinstance(_cmd, list):
             _return = []
