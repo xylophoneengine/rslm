@@ -515,7 +515,7 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
 
 def cmd_carbon_copy(
     cmd: Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]
-) -> Union[GenericCommand, List[GenericCommand]]:
+) -> Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]:
     def __single(_cmd: GenericCommand) -> GenericCommand:
         return _cmd._carbon_copy()
 

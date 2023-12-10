@@ -28,6 +28,10 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                                 text="Highlight a track",
                                 on_click=playlist.tracks[1].toggle_highlight,
                             ),
+                            _flt.TextButton(
+                                text="Clear the playlist",
+                                on_click=playlist.reset,
+                            ),
                             playlist,
                         ],
                     ),

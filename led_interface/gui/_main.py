@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import typing as _tp
+import uuid
 from typing import Optional
 
 import flet as flt
@@ -11,11 +12,13 @@ from fastapi import APIRouter
 import led_interface.gui._resize_handler as GlobalResizeHandler
 import led_interface.gui.backend as BACKEND
 import led_interface.gui.rest_api as rest_api
-from led_interface.gui.routes import exit_view, register_routes
-from led_interface.led_command_lib import configure_generic_commands
+import led_interface.gui.routes as routes
+from led_interface.gui.routes import UPLOAD_DIR, exit_view, register_routes
 
 LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
+
+SECRET_KEY: str = str(uuid.uuid4())
 
 
 async def build_app(page: flt.Page) -> None:
@@ -85,7 +88,6 @@ async def configure_backend(
     page: flt.Page, config_file_path: str = "./hw_config.toml", simulation: bool = True
 ) -> None:
     if not BACKEND.LED_BACKEND:
-        configure_generic_commands(config_file=config_file_path)
         BACKEND.configure_backend(
             config_file=config_file_path, simulate_hardware=simulation
         )
@@ -95,19 +97,24 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
     await configure_backend(page, config_file)
     page.on_close = _release_backend
     page.on_disconnect = _release_backend
+    page.on_logout = _release_backend
     if await _aquire_backend(page):
         await configure_flet_app(page)
 
 
 def start_gui_as_standalone() -> None:
+    routes.runs_as_webapp = False
     loop = asyncio.get_event_loop()
-    loop.run_until_complete(future=flt.app_async(target=_main))  # type: ignore
+    loop.run_until_complete(
+        future=flt.app_async(target=_main, upload_dir=UPLOAD_DIR)
+    )  # type: ignore
 
 
 def start_as_webserver(host: Optional[str] = None, port: int = 8001) -> None:
+    routes.runs_as_webapp = True
     app: APIRouter = rest_api.api
 
-    flutter_app = flet_fastapi.app(_main)
+    flutter_app = flet_fastapi.app(_main, upload_dir=UPLOAD_DIR, secret_key=SECRET_KEY)
     app.mount("/gui/", flutter_app)
 
     if host:

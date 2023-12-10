@@ -5,6 +5,9 @@ import flet as _flt
 from flet import NavigationRailDestination as _NavigationRailDestination
 from flet import icons as _icons
 
+runs_as_webapp: bool = False
+UPLOAD_DIR: str = "./.uploads"
+
 """ DEFINE ROUTES HERE
 
     A route is a string which is appended to the end of the URL of the WebApp.
@@ -13,12 +16,16 @@ from flet import icons as _icons
 APP_ROOT_ROUTE: str = "/"
 __ROOT_ROUTE: str = APP_ROOT_ROUTE
 __MONITOR_ROUTE: str = "/monitor"
+__CMDPLAYER_ROUTE: str = "/player"
+__PLAYLIST_CREATOR_ROUTE: str = "/playlist_creator"
 __PLAYGROUND_ROUTE: str = "/playground"
 
 # MAP ROUTES TO THEIR PYTHON MODULE
 ALL_ROUTES: _tp.Dict[str, str] = {
     __ROOT_ROUTE: "led_interface.gui.routes.root",
     __MONITOR_ROUTE: "led_interface.gui.routes.monitor",
+    __CMDPLAYER_ROUTE: "led_interface.gui.routes.cmd_player",
+    __PLAYLIST_CREATOR_ROUTE: "led_interface.gui.routes.playlist_creator",
     __PLAYGROUND_ROUTE: "led_interface.gui.routes.playground",
 }
 """
@@ -47,13 +54,14 @@ ALL_ROUTES: _tp.Dict[str, str] = {
 
 
 # default icon if no icon is provided for each destination
-DEFAULT_ICON = _icons.CHECK_BOX
+DEFAULT_ICON = _icons.ERROR_OUTLINE
 
 # Map which icon to use for each destination
 ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
-    __ROOT_ROUTE: _icons.HOME,
-    __MONITOR_ROUTE: _icons.MONITOR,
-    __PLAYGROUND_ROUTE: _icons.PLACE,
+    __ROOT_ROUTE: _icons.MAPS_HOME_WORK_OUTLINED,
+    __MONITOR_ROUTE: _icons.MONITOR_HEART_OUTLINED,
+    __CMDPLAYER_ROUTE: _icons.QUEUE_MUSIC,
+    __PLAYLIST_CREATOR_ROUTE: _icons.EDIT_OUTLINED,
 }
 
 

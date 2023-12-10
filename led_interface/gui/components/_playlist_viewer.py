@@ -3,7 +3,7 @@ import asyncio
 import logging
 import uuid
 from types import ModuleType
-from typing import Any, Callable, Dict, List, Optional, TypeVar, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, TypeVar, Union
 
 import flet as flt
 
@@ -540,10 +540,14 @@ class Playlist(flt.UserControl):
     def __init__(
         self,
         group: str = DEFAULT_GROUP_ID,
-        tracks: Optional[Union[GenericCommand, List[GenericCommand]]] = None,
+        tracks: Optional[
+            Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]
+        ] = None,
         edit_mode: bool = True,
+        ref: Optional[flt.Ref] = None,
+        title: str = "Playlist:",
     ) -> None:
-        super().__init__(expand=True)
+        super().__init__(expand=True, ref=ref)
         self._async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
         self.tracks: List[Track] = []
@@ -551,6 +555,7 @@ class Playlist(flt.UserControl):
         self.start_indicator: flt.Control = self.__create_seperator()
         self.cmd_creator: Optional[CreateGenericCommandDialog] = None
         self.edit_mode: bool = edit_mode
+        self.title: str = title
 
         if tracks:
             if isinstance(tracks, list):
@@ -565,6 +570,25 @@ class Playlist(flt.UserControl):
                     else Track(self, tracks)
                 )
 
+    async def add_cmds(
+        self,
+        cmds: Union[
+            GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]
+        ],
+    ) -> None:
+        async with self._async_lock:
+            if isinstance(cmds, list):
+                for _t in cmds:
+                    _ = DraggableTrack(self, _t) if self.edit_mode else Track(self, _t)
+                    self.tracks.append(_)
+                    self.track_column.controls.append(_)
+                    self.track_column.controls.append(self.__create_seperator())
+            if isinstance(cmds, GenericCommand):
+                _ = DraggableTrack(self, cmds) if self.edit_mode else Track(self, cmds)
+                self.tracks.append(_)
+                self.track_column.controls.append(_)
+                self.track_column.controls.append(self.__create_seperator())
+
     def __create_seperator(self) -> flt.Control:
         return flt.DragTarget(
             group=self.group_id,
@@ -574,18 +598,14 @@ class Playlist(flt.UserControl):
             content=flt.Container(
                 bgcolor=flt.colors.WHITE,
                 border_radius=flt.border_radius.all(value=20),
-                height=20,
+                height=10,
                 opacity=0.0,
                 expand=True,
             ),
         )
 
-    # async def get_tracks(self) -> List[flt.Control]:
-    #     async with self._async_lock:
-    #         return self.tracks
-
     def build(self) -> flt.Control:
-        _contents: List[flt.Control] = []
+        _contents: List[flt.Control] = [flt.Text(value=self.title)]
 
         self.track_column: flt.ListView = flt.ListView(
             controls=[],
@@ -657,6 +677,8 @@ class Playlist(flt.UserControl):
 
     async def _open_add_track_dialog(self, e: flt.ControlEvent) -> None:
         _page: flt.Page = self.page if self.page else e.page
+        if not self.page:
+            self.page = e.page
 
         self.cmd_creator = CreateGenericCommandDialog()
 
@@ -915,6 +937,37 @@ class Playlist(flt.UserControl):
                     await _.update_async()
         return await super().update_async()
 
+    async def highlight_track(self, idx: Union[int, List[int]]) -> None:
+        if not self.tracks:
+            return
+        for i in range(0, len(self.tracks)):
+            if self.tracks[i].__is_highlighted:
+                await self.tracks[i].toggle_highlight()
+
+        if isinstance(idx, int):
+            if idx < 0:
+                return
+            if idx >= len(self.tracks):
+                return
+        elif isinstance(idx, list):
+            for i in idx:
+                if not isinstance(i, int):
+                    continue
+                if i < 0 or i >= len(self.tracks):
+                    continue
+                await self.tracks[i].toggle_highlight()
+
+    async def reset(self, e: Optional[flt.ControlEvent] = None) -> None:
+        """
+        deletes all tracks from this playlist
+        """
+        async with self._async_lock:
+            self.tracks = []
+            self.cmd_creator = None
+            self.track_column.controls.clear()
+
+        await self.track_column.update_async()
+
 
 class Track(flt.UserControl):
     def __init__(
@@ -931,7 +984,7 @@ class Track(flt.UserControl):
         self.cmd_editor: Optional[Union[GenericCommandConfigurator, Playlist]] = None
         self.info_text: flt.Ref = flt.Ref[flt.Text]()
         self.card: flt.Ref = flt.Ref[flt.Card]()
-        self.is_highlighted: bool = False
+        self.__is_highlighted: bool = False
         self.card_default_color: str = flt.colors.BLACK
         self.highlight_color: str = flt.colors.BLUE_ACCENT_700
 
@@ -1059,7 +1112,7 @@ class Track(flt.UserControl):
 
         self.cmd_editor = Playlist(
             group=f"edit_{self.uuid}",
-            tracks=cmd_carbon_copy(self.data),
+            tracks=cmd_carbon_copy(self.data),  # type: ignore
             edit_mode=self.playlist.edit_mode,
         )
 
@@ -1119,18 +1172,18 @@ class Track(flt.UserControl):
         return self.view
 
     async def toggle_highlight(self, e: Optional[flt.Control] = None) -> None:
-        if not self.is_highlighted:
+        if not self.__is_highlighted:
             self.card.current.color = self.highlight_color
         else:
             self.card.current.color = self.card_default_color
-        self.is_highlighted = not self.is_highlighted
+        self.__is_highlighted = not self.__is_highlighted
         if e is not None:
             assert e.page
             await self.card.current.update_async()
-            await e.page.update_async()
+            # await e.page.update_async()
 
     async def reset_highlight(self, e: Optional[flt.Control] = None) -> None:
-        if self.is_highlighted:
+        if self.__is_highlighted:
             await self.toggle_highlight(e=e)
 
 

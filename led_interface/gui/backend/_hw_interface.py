@@ -8,7 +8,7 @@ from led_interface._hw_interface import (
     BaseHardwareSimulatorClass,
     hw_response_simulator,
 )
-from led_interface.led_command_lib import GenericCommand, configure_generic_commands
+from led_interface.led_command_lib import GenericCommand
 from led_interface.macros import InitLeds
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -32,7 +32,7 @@ class LedBackend:
         config_file: str = "./hw_config.toml",  # fqdn of the LED hardware config
         simulate_hardware: bool = True,
     ) -> None:
-        configure_generic_commands(config_file=config_file)
+        # configure_generic_commands(config_file=config_file)
         self.cmd_executor: CmdExecutor = CmdExecutor(
             hw_interface=SimulatedHardware() if simulate_hardware else None,
             hw_response_callable=hw_response_simulator if simulate_hardware else None,
@@ -55,9 +55,10 @@ class LedBackend:
         return False
 
     async def release(self, session_id: str) -> bool:
-        LOGGER.info("session: %s releasing lock", session_id)
-        if session_id == self.session_id:
+        if session_id != self.session_id:
             return False
+
+        LOGGER.info("session: %s releasing lock", session_id)
 
         self.session_id = None
         if not self.async_lock.locked():
@@ -96,16 +97,29 @@ class LedBackend:
 
     async def get_playlist(
         self, session_id: str
-    ) -> _tp.Optional[_tp.Union[GenericCommand, _tp.List[GenericCommand]]]:
+    ) -> _tp.Sequence[_tp.Union[GenericCommand, _tp.List[GenericCommand]]]:
         if session_id == self.session_id:
             return self.cmd_player.get_playlist()
-        return None
+        return []
+
+    async def set_playlist(
+        self,
+        session_id: str,
+        playlist: _tp.Sequence[_tp.Union[GenericCommand, _tp.List[GenericCommand]]],
+    ) -> bool:
+        if session_id != self.session_id:
+            return False
+        self.cmd_player.set_playlist(playlist)
+        return True
 
     async def reset(self, session_id: str) -> None:
         await self.stop(session_id=session_id)
 
     async def execute_cmd(self, session_id: str, cmd: GenericCommand) -> bool:
-        if not self.session_id == session_id:
+        if self.session_id != session_id:
             return False
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
         return True
+
+    async def next_track_idx(self) -> int:
+        return self.cmd_player.next_command_idx()

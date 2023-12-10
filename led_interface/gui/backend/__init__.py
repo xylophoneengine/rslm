@@ -1,8 +1,8 @@
 import typing as _tp
 
-from led_interface.gui.backend.hw_interface import LedBackend
+from led_interface.gui.backend._hw_interface import LedBackend as _LedBackend
 
-LED_BACKEND: _tp.Optional[LedBackend] = None
+LED_BACKEND: _tp.Optional[_LedBackend] = None
 
 
 def configure_backend(
@@ -10,6 +10,6 @@ def configure_backend(
 ) -> None:
     global LED_BACKEND
     if not LED_BACKEND:
-        LED_BACKEND = LedBackend(
+        LED_BACKEND = _LedBackend(
             config_file=config_file, simulate_hardware=simulate_hardware
         )

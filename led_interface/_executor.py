@@ -59,27 +59,6 @@ class CmdExecutor:
         config_file:
             path to the hardware configuration toml file as string
         """
-        # if not isfile(config_file):
-        #     """abort if no config was passed.
-        #     creates a default config file in the current working directory before exiting.
-        #     """
-
-        #     LOGGER.critical("The config file '%s' does not exist.", config_file)
-        #     LOGGER.critical(
-        #         "A default config will be created in the current working directory.",
-        #         config_file,
-        #     )
-        #     with open("./hw_config.toml", "w") as default_config:
-        #         from led_interface._default_hw_config import DEFAULT_HW_CONFIG_TOML
-
-        #         default_config.write(DEFAULT_HW_CONFIG_TOML)
-        #     LOGGER.critical(
-        #         "Please review the generated config and restart this script."
-        #     )
-        #     sys.exit(-1)
-
-        # GenericCommand.read_config(config_path=config_file)
-
         configure_generic_commands(config_file=config_file)
 
         self.hw: BaseHardwareSimulatorClass = (
@@ -359,16 +338,6 @@ def execute_command_w_logging(
         raise e
 
 
-# def create_command_execution_thread(
-#     processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
-# ) -> threading.Thread:
-#     _t: threading.Thread = threading.Thread(
-#         target=_execute_command, args=[processor, cmd], daemon=True
-#     )
-#     _t.setDaemon(True)
-#     return _t
-
-
 def execute_cmd(
     executor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 ) -> Union[GenericCommand, List[GenericCommand]]:
@@ -426,7 +395,9 @@ class CommandPlayer:
         self.repeat: bool = repeat
         """if the commands should be repeated or not"""
 
-        self.next_track: Union[GenericCommand, List[GenericCommand]] = self.playlist[0]
+        self.next_track: Optional[Union[GenericCommand, List[GenericCommand]]] = (
+            None if not cmds else self.playlist[0]
+        )
         """"the track which is going to be played next"""
 
         self.next_track_id: int = 0
@@ -484,11 +455,14 @@ class CommandPlayer:
             cmd_copy = cmd_carbon_copy(
                 _cmd
             )  # reset object if it was already previously executed
-            execute_command_w_logging(_player, cmd_copy)
-            self.prev_results = cmd_copy
-            return __check_if_execution_failed(cmd_copy)
+            execute_command_w_logging(processor=_player, cmd=cmd_copy)  # type: ignore
+            self.prev_results = cmd_copy  # type: ignore
+            return __check_if_execution_failed(_cmd=cmd_copy)  # type: ignore
 
-        failure_status: bool = __execute(self.player, self.next_track)
+        if self.next_track is None:
+            self.stop()
+
+        failure_status: bool = __execute(self.player, self.next_track)  # type: ignore
 
         if not failure_status:
             self.next()
@@ -496,7 +470,7 @@ class CommandPlayer:
 
         for _ in range(self.retries):
             LOGGER.critical("CommandPlayer unable to execute next track. Retrying.")
-            if not __execute(self.player, self.next_track):
+            if not __execute(self.player, self.next_track):  # type: ignore
                 self.next()
                 return
 
@@ -507,6 +481,9 @@ class CommandPlayer:
         # TODO implement error handling and notifications
 
     def __start_timer(self, delay_override: Optional[float] = None) -> None:
+        if not self.next_track:
+            self.stop()
+            return
         self.timer = threading.Timer(
             delay_override
             if delay_override
@@ -517,8 +494,17 @@ class CommandPlayer:
         self.timer.start()
 
     def play(self) -> None:
+        if not self.playlist:
+            self.stop()
+            return
+
         if self.__playing:
             return
+
+        if not self.next_track:
+            self.next_track = self.playlist[0]
+            self.next_track_id = 0
+
         self.__playing = True
         self.__start_timer()
 
@@ -539,7 +525,7 @@ class CommandPlayer:
             self.timer.cancel()
             self.timer = None
         self.__playing = False
-        self.next_track = self.playlist[0]
+        self.next_track = None if not self.playlist else self.playlist[0]
         self.next_track_id = 0
         self.prev_results = None
 
@@ -587,7 +573,7 @@ class CommandPlayer:
         """
         returns the next track and its index in the playlist
         """
-        return cmd_carbon_copy(self.next_track)
+        return cmd_carbon_copy(self.next_track)  # type: ignore
 
     def next_command_idx(self) -> int:
         """
@@ -622,5 +608,12 @@ class CommandPlayer:
 
         return __multiple(cmd)
 
-    def get_playlist(self) -> Union[GenericCommand, List[GenericCommand]]:
-        return cmd_carbon_copy(self.playlist)
+    def get_playlist(self) -> Sequence[Union[GenericCommand, List[GenericCommand]]]:
+        return cmd_carbon_copy(self.playlist)  # type: ignore
+
+    def set_playlist(
+        self,
+        playlist: Sequence[Union[GenericCommand, List[GenericCommand]]],
+    ) -> None:
+        self.playlist = playlist
+        self.stop()
