@@ -5,12 +5,12 @@ contract/**
 playground/**
 serial_bugs/**
 hw_documentation/**
+.uploads/**
 
 # file types
 **/*.png
 **/*.pdf
 **/*minicom*.cap
-**/*.ipynb
 
 # specific files
 arbeitszeit.txt

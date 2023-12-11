@@ -171,20 +171,16 @@ class HWInterface(BaseHardwareSimulatorClass):
 
 def hw_response_simulator(hw: HWInterface, cmd_str: GenericCommand) -> None:
     try:
-        # sleep(0.1 * random.randint(1, 10))  # simulate delay
         if LOGGER_INFO_ENABLED:
             LOGGER.info(
-                """
-    finished processing %s.
-    now waiting for 200/115200 seconds to simulate receival of 200 symbols with 115200 Baude""",
-                cmd_str.uuid,
+                "finished simulating : %s",
+                str(cmd_str),
             )
-        sleep(200 / 115200)
         if cmd_str.timed_out.is_set():
             return  # cmd_str
         _: str = cmd_str.get_executable_string()
         cmd_str.set_cmd_result(
-            "".join(random.sample(str(_), len(str(_))))
+            "".join(random.sample(str(_), len(str(_)))), ignore_result_check=True
         )  # random string response
         return  # cmd_str
     except KeyboardInterrupt as _k:

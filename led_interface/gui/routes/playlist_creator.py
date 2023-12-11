@@ -1,26 +1,60 @@
+import xml.etree.ElementTree as ET
+from xml.dom import minidom
+
 import flet as _flt
 
 import led_interface.gui._resize_handler as __GlobalResizeHandler
+import led_interface.gui.routes as ROUTES
+from led_interface.gui.backend import LED_BACKEND
 from led_interface.gui.components._playlist_loader import PlaylistPicker
 from led_interface.gui.components._playlist_viewer import Playlist
-
-
-# TODO: download playlist feature
-async def __on_click_save(e: _flt.ControlEvent):
-    # file_picker: _flt.FilePicker = _flt.FilePicker()
-    # e.page.overlay.append(file_picker)
-    # await e.page.update_async()
-    # await file_picker.save_file_async(
-    #     dialog_title="Save Playlist.",
-    #     allowed_extensions=["xml"],
-    # )
-    # page: _flt.Page = e.page
-    raise NotImplementedError()
+from led_interface.led_command_lib._serialization import (
+    serialize_generic_command_program,
+)
 
 
 def create_view(page: _flt.Page, route: str) -> _flt.View:
     pick_files_dialog = PlaylistPicker()
     playlist_viewer = Playlist()
+
+    async def __on_click_play(e: _flt.ControlEvent):
+        if LED_BACKEND:
+            playlist = playlist_viewer.get_playlist()
+            if not playlist:
+                e.page.snack_bar = _flt.SnackBar(
+                    content=_flt.Text("The playlist is empty."), bgcolor="red"
+                )
+                e.page.snack_bar.open = True
+                await e.page.update_async()
+                return
+            await LED_BACKEND.set_playlist(
+                session_id=e.page.session_id, playlist=playlist
+            )
+            await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
+            top_view: _flt.View = e.page.views[-1]
+            if hasattr(top_view, "async_rebuild_player"):
+                await getattr(top_view, "async_rebuild_player")()
+
+    async def __clear_playlist(e: _flt.ControlEvent):
+        await playlist_viewer.reset()
+        await playlist_viewer.update_async()
+
+    async def __on_click_save(e: _flt.ControlEvent):
+        playlist = playlist_viewer.get_playlist()
+        val: str = ""
+        if playlist:
+            _ = serialize_generic_command_program(playlist)
+            xmlstr = minidom.parseString(ET.tostring(_.getroot())).toprettyxml(
+                indent="   "
+            )
+            val = xmlstr
+
+        await e.page.set_clipboard_async(val)
+        e.page.snack_bar = _flt.SnackBar(
+            content=_flt.Text("Playlist copied to clipboard."), bgcolor="green"
+        )
+        e.page.snack_bar.open = True
+        await e.page.update_async()
 
     playlist_container = _flt.Container(
         content=playlist_viewer,
@@ -34,11 +68,23 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                 pick_files_dialog,
                 _flt.ElevatedButton(
                     text="Add Command to Playlist.",
+                    icon=_flt.icons.ADD,
                     on_click=playlist_viewer._open_add_track_dialog,
                 ),
                 _flt.ElevatedButton(
-                    text="Save the Playlist.",
+                    text="Copy Playlist to Clipboard.",
+                    icon=_flt.icons.SAVE,
                     on_click=__on_click_save,
+                ),
+                _flt.ElevatedButton(
+                    text="Start the Playlist.",
+                    icon=_flt.icons.PLAY_ARROW,
+                    on_click=__on_click_play,
+                ),
+                _flt.ElevatedButton(
+                    text="Clear the Playlist.",
+                    icon=_flt.icons.DELETE,
+                    on_click=__clear_playlist,
                 ),
             ]
         ),
@@ -47,8 +93,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
     )
 
     async def __playlist_chosen(e: _flt.ControlEvent):
-        await playlist_viewer.reset(e)
         if pick_files_dialog.playlist:
+            # await playlist_viewer.reset(e)
             await playlist_viewer.add_cmds(pick_files_dialog.playlist)
             await playlist_viewer.track_column.update_async()
 

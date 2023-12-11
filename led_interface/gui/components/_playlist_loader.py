@@ -1,12 +1,15 @@
 import logging
 import os
 import shutil
-from typing import Callable, List, Optional
+from typing import Callable, Optional
 
 import flet as _flt
 
 import led_interface.gui.routes as routes
-from led_interface.led_command_lib._generic_command import GenericCommand
+from led_interface.led_command_lib._generic_command import (
+    ConsecutiveCommands,
+    GenericCommand,
+)
 from led_interface.led_command_lib._serialization import (
     deserialize_generic_command_program,
 )
@@ -23,7 +26,7 @@ class PlaylistPicker(_flt.UserControl):
         if not os.path.exists(routes.UPLOAD_DIR):
             os.makedirs(routes.UPLOAD_DIR)
         self.label: str = label
-        self.playlist: Optional[List[GenericCommand]] = None
+        self.playlist: Optional[ConsecutiveCommands] = None
         self.on_change: Optional[Callable] = on_change
 
     async def __download_file(self, e: _flt.FilePickerResultEvent) -> None:

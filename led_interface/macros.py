@@ -6,15 +6,13 @@ import led_interface.led_command_lib.led as _led
 import led_interface.led_command_lib.tec as _tec
 
 
-class _Macro(_ser.ConsecutiveCommands):
+# TODO: think of generic handler for this
+class _MacroBaseClass(_ser.ConsecutiveCommands):
     def __init__(self) -> None:
         super().__init__()
 
-    def construct(self) -> None:
-        self.clear()
 
-
-class SetAllLedPWM(_Macro):
+class SetAllLedPWM(_MacroBaseClass):
     def __init__(self, duty: int = 0) -> None:
         super().__init__()
         self.description = "Sets the duty cycle for all channels to the given value."
@@ -37,10 +35,10 @@ class SetAllLedPWM(_Macro):
             self.append(_cmd)
 
 
-class InitTec(_Macro):
+class InitTec(_MacroBaseClass):
     def __init__(self, target_temp: int = 45) -> None:
         super().__init__()
-        self.description = "This macro initializes the hardware by setting the target temperaturte for all TEC devices to the passed value (default is 45 °C)."  # noqa: E501
+        self.description = "This macro initializes the hardware by setting the target temperaturte for all TEC devices to the passed value (default is 45 Celsius)."  # noqa: E501
         self.short_name = "Initialise TEC devices"
 
         self.target_temp: int = target_temp
@@ -76,7 +74,7 @@ class InitTec(_Macro):
         )
 
 
-class InitLeds(_Macro):
+class InitLeds(_MacroBaseClass):
     def __init__(
         self,
         target_tec_temp: int = 45,

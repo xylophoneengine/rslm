@@ -1,0 +1,744 @@
+<?xml version="1.0" ?>
+<LedCommandPlaylist>
+   <ConsecutiveCommands name="Initialise all devices" delay_seconds="5">
+      <description>This macro initializes the LEDs by initialising the TEC controllers, starting them and turning all LED outputs off.</description>
+      <ConsecutiveCommands name="Initialise TEC devices" delay_seconds="0">
+         <description>This macro initializes the hardware by setting the target temperaturte for all TEC devices to the passed value (default is 45 Celsius).</description>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">1</board>
+            <ch type="string">1</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">1</board>
+            <ch type="string">2</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">2</board>
+            <ch type="string">1</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">2</board>
+            <ch type="string">2</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">3</board>
+            <ch type="string">1</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">3</board>
+            <ch type="string">2</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">4</board>
+            <ch type="string">1</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
+            <board type="integer">4</board>
+            <ch type="string">2</ch>
+            <temp type="integer">45</temp>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.common" type="GameMode" delayInSeconds="0">
+            <enter_gamemode type="bool">True</enter_gamemode>
+         </LedCommand>
+         <LedCommand module="led_interface.led_command_lib.tec" type="TecStart" delayInSeconds="0"/>
+         <LedCommand module="led_interface.led_command_lib.common" type="GameMode" delayInSeconds="0">
+            <enter_gamemode type="bool">False</enter_gamemode>
+         </LedCommand>
+      </ConsecutiveCommands>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">1</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">2</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">3</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">4</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">5</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">6</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">7</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">8</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">9</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">10</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">11</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">12</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">13</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">14</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">15</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">16</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">17</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">18</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">19</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">20</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">21</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">22</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">23</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">24</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">25</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">26</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">27</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">28</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">29</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">30</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">31</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">32</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">33</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">34</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">35</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">36</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">37</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">38</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">39</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">40</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">41</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">42</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">43</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">44</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">45</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">46</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">47</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">48</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">49</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">50</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">51</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">52</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">53</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedPwm" delayInSeconds="0">
+         <channel type="integer">54</channel>
+         <duty type="integer">0</duty>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">1</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">2</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">3</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">4</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">5</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">6</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">7</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">8</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">9</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">10</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">11</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">12</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">13</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">14</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">15</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">16</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">17</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">18</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">19</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">20</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">21</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">22</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">23</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">24</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">25</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">26</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">27</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">28</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">29</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">30</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">31</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">32</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">33</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">34</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">35</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">36</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">37</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">38</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">39</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">40</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">41</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">42</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">43</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">44</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">45</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">46</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">47</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">48</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">49</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">50</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">51</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">52</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">53</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="0">
+         <channel type="integer">54</channel>
+         <current type="integer">1000</current>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">1</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">2</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">3</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">4</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">5</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">6</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">7</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">8</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">9</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">10</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">11</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">12</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">13</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">14</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">15</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">16</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">17</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">18</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">19</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">20</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">21</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">22</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">23</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">24</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">25</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">26</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">27</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">28</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">29</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">30</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">31</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">32</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">33</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">34</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">35</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">36</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">37</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">38</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">39</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">40</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">41</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">42</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">43</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">44</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">45</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">46</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">47</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">48</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">49</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">50</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">51</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">52</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">53</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+      <LedCommand module="led_interface.led_command_lib.led" type="LedFreq" delayInSeconds="0">
+         <channel type="integer">54</channel>
+         <freq type="integer">2000</freq>
+      </LedCommand>
+   </ConsecutiveCommands>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="8">
+      <channel type="integer">1</channel>
+      <current type="integer">100</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="4">
+      <channel type="integer">1</channel>
+      <current type="integer">0</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="8">
+      <channel type="integer">1</channel>
+      <current type="integer">100</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="4">
+      <channel type="integer">1</channel>
+      <current type="integer">0</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="8">
+      <channel type="integer">1</channel>
+      <current type="integer">100</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="4">
+      <channel type="integer">1</channel>
+      <current type="integer">0</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="8">
+      <channel type="integer">1</channel>
+      <current type="integer">100</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="4">
+      <channel type="integer">1</channel>
+      <current type="integer">0</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="8">
+      <channel type="integer">1</channel>
+      <current type="integer">100</current>
+   </LedCommand>
+   <LedCommand module="led_interface.led_command_lib.led" type="LedCurrent" delayInSeconds="4">
+      <channel type="integer">1</channel>
+      <current type="integer">0</current>
+   </LedCommand>
+</LedCommandPlaylist>

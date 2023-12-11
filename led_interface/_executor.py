@@ -16,7 +16,8 @@ from led_interface.led_command_lib import (
     cmd_carbon_copy,
     configure_generic_commands,
 )
-from led_interface.led_command_lib._command_builder import CommandBuilder
+
+# from led_interface.led_command_lib._command_builder import CommandBuilder
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
@@ -251,25 +252,25 @@ def execute_command_w_logging(
     """
 
     def __single(cmd: GenericCommand):
-        if cmd.needs_gamemode:
-            _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
-                enter_gamemode=True
-            )
-            with _change_mode_cmd.lock:
-                processor.input_queue.put(_change_mode_cmd)
-                timeout_occured = not cmd.lock.wait(timeout=1)
+        # if cmd.needs_gamemode:
+        #     _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
+        #         enter_gamemode=True
+        #     )
+        #     with _change_mode_cmd.lock:
+        #         processor.input_queue.put(_change_mode_cmd)
+        #         timeout_occured = not cmd.lock.wait(timeout=5)
 
-            if timeout_occured:
-                LOGGER.critical("Unable to aquire gamemode due to timeouts")
-                raise RuntimeError("Unable to aquire gamemode")
+        #     if timeout_occured:
+        #         LOGGER.critical("Unable to aquire gamemode due to timeouts")
+        #         raise RuntimeError("Unable to aquire gamemode")
 
-            if cmd.execution_successful():
-                LOGGER.critical("Unable to aquire gamemode due to hardware error")
-                raise RuntimeError("Unable to aquire gamemode due to hardware error")
+        #     if cmd.execution_successful():
+        #         LOGGER.critical("Unable to aquire gamemode due to hardware error")
+        #         raise RuntimeError("Unable to aquire gamemode due to hardware error")
 
         with cmd.lock:
             processor.input_queue.put(cmd)
-            timeout_occured: bool = not cmd.lock.wait(timeout=1)
+            timeout_occured: bool = not cmd.lock.wait(timeout=5)
         if not timeout_occured:
             if LOGGER_INFO_ENABLED:
                 LOGGER.debug(
@@ -293,21 +294,21 @@ def execute_command_w_logging(
             )
             cmd.timed_out.set()
 
-        if cmd.needs_gamemode:
-            _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
-                enter_gamemode=False
-            )
-            with _change_mode_cmd.lock:
-                processor.input_queue.put(_change_mode_cmd)
-                timeout_occured = not cmd.lock.wait(timeout=1)
+        # if cmd.needs_gamemode:
+        #     _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
+        #         enter_gamemode=False
+        #     )
+        #     with _change_mode_cmd.lock:
+        #         processor.input_queue.put(_change_mode_cmd)
+        #         timeout_occured = not cmd.lock.wait(timeout=5)
 
-            if timeout_occured:
-                LOGGER.critical("Unable to disable gamemode due to timeouts")
-                raise RuntimeError("Unable to disable gamemode")
+        #     if timeout_occured:
+        #         LOGGER.critical("Unable to disable gamemode due to timeouts")
+        #         raise RuntimeError("Unable to disable gamemode")
 
-            if cmd.execution_successful():
-                LOGGER.critical("Unable to disable gamemode due to hardware error")
-                raise RuntimeError("Unable to disable gamemode due to hardware error")
+        #     if cmd.execution_successful():
+        #         LOGGER.critical("Unable to disable gamemode due to hardware error")
+        #         raise RuntimeError("Unable to disable gamemode due to hardware error")
 
         return
 
@@ -418,6 +419,9 @@ class CommandPlayer:
         self.__playing: bool = False
         """stores true if the player is currently running"""
 
+        self.__paused: bool = False
+        """stores true if the player is currently paused"""
+
         self.prev_results: Optional[Union[GenericCommand, List[GenericCommand]]] = None
 
     def __execute_cmd(self) -> None:
@@ -499,6 +503,7 @@ class CommandPlayer:
             return
 
         if self.__playing:
+            self.__paused = False
             return
 
         if not self.next_track:
@@ -506,14 +511,17 @@ class CommandPlayer:
             self.next_track_id = 0
 
         self.__playing = True
+        self.__paused = False
         self.__start_timer()
 
     def pause(self) -> None:
         if not self.__playing:  # player is paused
             self.__playing = True
+            self.__paused = False
             self.__start_timer(self.__delay_override)
         else:  # player is running
             self.__playing = False
+            self.__paused = True
             assert self.__timer_start_time
             self.__delay_override = perf_counter() - self.__timer_start_time
             if self.timer:
@@ -525,11 +533,15 @@ class CommandPlayer:
             self.timer.cancel()
             self.timer = None
         self.__playing = False
+        self.__paused = False
         self.next_track = None if not self.playlist else self.playlist[0]
         self.next_track_id = 0
         self.prev_results = None
 
     def next(self) -> None:
+        if not self.__playing:
+            return
+
         if self.timer:
             self.timer.cancel()
             self.timer = None
@@ -542,7 +554,7 @@ class CommandPlayer:
         else:
             self.next_track_id += 1
 
-        self.playlist[self.next_track_id]
+        self.next_track = self.playlist[self.next_track_id]
 
         self.__start_timer()
 
@@ -552,7 +564,8 @@ class CommandPlayer:
         started. In the case that the first track was currently playing, the last track is started.
         If, however, repeat is false, the player is stopped.
         """
-        assert self.__playing
+        if not self.__playing:
+            return
         if self.timer:
             self.timer.cancel()
             self.timer = None
@@ -584,8 +597,11 @@ class CommandPlayer:
     def is_playing(self) -> bool:
         return True if self.__playing else False
 
+    def is_paused(self) -> bool:
+        return True if self.__paused else False
+
     @staticmethod
-    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
         """
         Returns time in seconds to wait before executing a command.
         Commands which are grouped and need to be executed directly one after the other are
@@ -593,13 +609,9 @@ class CommandPlayer:
         is used.
         """
 
-        def __single(_cmd: GenericCommand) -> float:
-            assert isinstance(_cmd, GenericCommand)
-            return _cmd.delay_seconds
-
-        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
             if isinstance(_cmd, GenericCommand):
-                return __single(_cmd)
+                return _cmd.delay_seconds
             elif isinstance(_cmd, list):
                 return __multiple(_cmd[-1])
             raise AssertionError(

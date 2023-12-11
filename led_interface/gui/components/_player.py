@@ -57,7 +57,36 @@ class PlayerControls(_flt.UserControl):
             self.buttons,
         )
 
+        self.last_idx: int = -1
+
         return self.view
+
+    async def highlight_butons(self):
+        assert LED_BACKEND
+        for btn in [
+            self.previous_button,
+            self.play_button,
+            self.pause_button,
+            self.stop_button,
+            self.next_button,
+        ]:
+            btn.selected = False
+
+        if LED_BACKEND.is_playing():
+            self.play_button.selected = True
+        elif LED_BACKEND.is_paused():
+            self.pause_button.selected = True
+        else:
+            self.stop_button.selected = True
+
+        for btn in [
+            self.previous_button,
+            self.play_button,
+            self.pause_button,
+            self.stop_button,
+            self.next_button,
+        ]:
+            await btn.update_async()
 
     async def did_mount_async(self) -> None:
         self.is_mounted.set()
@@ -69,38 +98,57 @@ class PlayerControls(_flt.UserControl):
                 if not self.is_mounted.is_set():
                     return
                 if self.page:
-                    await self.playlist.add_cmds(
-                        await LED_BACKEND.get_playlist(session_id=self.page.session_id)
+                    # TODO: implement logging
+                    playlist = await LED_BACKEND.get_playlist(
+                        session_id=self.page.session_id
                     )
-                    return await self.update_async()
+                    await self.playlist.add_cmds(playlist)
+                    await self.highlight_butons()
+                    await self.playlist.update_async()
+                    if playlist:
+                        await self.playlist.highlight_track(idx=0)
+                    await self.playlist.update_async()
+                    return
                 await _asyncio.sleep(delay=0.5)
 
         _asyncio.create_task(__load_tracks())
+        _asyncio.create_task(self.__highlight_current_track())
 
     async def will_unmount_async(self) -> None:
         self.is_mounted.clear()
         return await super().will_unmount_async()
 
     async def __highlight_current_track(self) -> None:
-        assert self.page
         assert LED_BACKEND
-        idx: int = await LED_BACKEND.next_track_idx()
-        await self.playlist.highlight_track(idx=idx)
+        while self.is_mounted.is_set():
+            if not LED_BACKEND.is_playing() or not self.page:
+                await _asyncio.sleep(delay=1.5)
+                continue
+            idx: int = await LED_BACKEND.next_track_idx()
+            # if self.last_idx == idx:
+            #     return
+            # self.last_idx = idx
+            await self.playlist.highlight_track(idx=idx)
+            await self.playlist.update_async()
+            await _asyncio.sleep(delay=1.5)
 
     async def on_play_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.play(self.page.session_id)
+        await self.highlight_butons()
 
     async def on_pause_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.pause(self.page.session_id)
+        await self.highlight_butons()
 
     async def on_stop_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.stop(self.page.session_id)
+        await self.highlight_butons()
 
     async def on_next_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
@@ -111,3 +159,13 @@ class PlayerControls(_flt.UserControl):
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.previous(self.page.session_id)
+
+    async def rebuild(self):
+        if LED_BACKEND:
+            await self.playlist.reset()
+            await self.playlist.add_cmds(
+                await LED_BACKEND.get_playlist(session_id=self.page.session_id)
+            )
+            await self.playlist.update_async()
+            await self.playlist.highlight_track(idx=await LED_BACKEND.next_track_idx())
+            await self.playlist.update_async()

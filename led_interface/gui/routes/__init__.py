@@ -15,18 +15,18 @@ UPLOAD_DIR: str = "./.uploads"
 """
 APP_ROOT_ROUTE: str = "/"
 __ROOT_ROUTE: str = APP_ROOT_ROUTE
-__MONITOR_ROUTE: str = "/monitor"
-__CMDPLAYER_ROUTE: str = "/player"
-__PLAYLIST_CREATOR_ROUTE: str = "/playlist_creator"
-__PLAYGROUND_ROUTE: str = "/playground"
+# __MONITOR_ROUTE: str = APP_ROOT_ROUTE + "/monitor"
+# __CMDPLAYER_ROUTE: str = APP_ROOT_ROUTE + "/player"
+__PLAYLIST_CREATOR_ROUTE: str = APP_ROOT_ROUTE + "/playlist_creator"
+# __PLAYGROUND_ROUTE: str = APP_ROOT_ROUTE + "/playground"
 
 # MAP ROUTES TO THEIR PYTHON MODULE
 ALL_ROUTES: _tp.Dict[str, str] = {
     __ROOT_ROUTE: "led_interface.gui.routes.root",
-    __MONITOR_ROUTE: "led_interface.gui.routes.monitor",
-    __CMDPLAYER_ROUTE: "led_interface.gui.routes.cmd_player",
+    # __MONITOR_ROUTE: "led_interface.gui.routes.monitor",
+    # __CMDPLAYER_ROUTE: "led_interface.gui.routes.cmd_player",
     __PLAYLIST_CREATOR_ROUTE: "led_interface.gui.routes.playlist_creator",
-    __PLAYGROUND_ROUTE: "led_interface.gui.routes.playground",
+    # __PLAYGROUND_ROUTE: "led_interface.gui.routes.playground",
 }
 """
     This dictionary maps routes to their respective Python modules in which implements the WebApp
@@ -59,8 +59,8 @@ DEFAULT_ICON = _icons.ERROR_OUTLINE
 # Map which icon to use for each destination
 ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
     __ROOT_ROUTE: _icons.MAPS_HOME_WORK_OUTLINED,
-    __MONITOR_ROUTE: _icons.MONITOR_HEART_OUTLINED,
-    __CMDPLAYER_ROUTE: _icons.QUEUE_MUSIC,
+    # __MONITOR_ROUTE: _icons.MONITOR_HEART_OUTLINED,
+    # __CMDPLAYER_ROUTE: _icons.QUEUE_MUSIC,
     __PLAYLIST_CREATOR_ROUTE: _icons.EDIT_OUTLINED,
 }
 

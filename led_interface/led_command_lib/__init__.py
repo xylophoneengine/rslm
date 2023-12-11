@@ -6,6 +6,7 @@ LOGGER = logging.getLogger(__name__)
 
 try:
     from led_interface.led_command_lib._generic_command import (  # noqa: F401
+        ConsecutiveCommands,
         GenericCommand,
         cmd_carbon_copy,
         configure_generic_commands,

@@ -161,7 +161,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         """
         return self.__setattr__(attr, value)
 
-    def set_cmd_result(self, msg: str):
+    def set_cmd_result(self, msg: str, ignore_result_check: bool = False) -> None:
         """the execution result of this command is stored with this method.
         Result is parsed for needed data and stored in a dict.
 
@@ -178,6 +178,11 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         Args:
             msg (str): execution result as string
         """
+        if ignore_result_check:
+            self._hw_return_val = msg
+            self._hw_return_val_dict = {"msg": msg}
+            self._execution_successful_flag.set()
+            return
         self._parse_cmd_result(msg=msg)
         self.set_cmd_as_executed()
         if LOGGER_DEBUG_ENABLED:
@@ -468,6 +473,8 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
                 param_value=value,
                 specifications_dict=self.get_attr_specs(attr=attr),
             )
+        if attr == "delay_seconds":
+            assert value >= 0
         super().__setattr__(attr, value)
 
     def get_attr_specs(self, attr: str) -> Dict[str, Any]:
@@ -513,19 +520,69 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
     __multiple(cmd)
 
 
+class ConsecutiveCommands(list):
+    def __init__(self) -> None:
+        super().__init__()
+        self.description: Optional[str] = None
+        self.short_name: Optional[str] = None
+        self.delay_seconds: Optional[int] = None
+
+    def get_delay_seconds(self) -> int:
+        def __get_delay(_cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
+            if isinstance(_cmd, GenericCommand):
+                return _cmd.delay_seconds
+            elif isinstance(_cmd, list):
+                return __get_delay(_cmd[-1])
+            raise AssertionError(
+                f"Expected GenericCommand or list of GenericCommands and not '{type(_cmd)}'."
+            )
+
+        if self.delay_seconds is not None:
+            return self.delay_seconds
+        if self:
+            return __get_delay(self[-1])
+        return 0
+
+    def construct(self) -> None:
+        self.clear()
+
+    def is_valid(self):
+        def __is_valid(cmd):
+            if isinstance(cmd, GenericCommand):
+                cmd.is_valid()
+                return
+            elif isinstance(cmd, list):
+                for _ in cmd:
+                    __is_valid(_)
+            return
+
+        __is_valid(self)
+
+
 def cmd_carbon_copy(
-    cmd: Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]
-) -> Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]:
+    cmd: Union[GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]]
+) -> Union[GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]]:
     def __single(_cmd: GenericCommand) -> GenericCommand:
         return _cmd._carbon_copy()
 
     def __multiple(
         _cmd: Union[
-            GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]
+            GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]
         ]
-    ) -> Union[GenericCommand, List[GenericCommand]]:
+    ) -> Union[GenericCommand, ConsecutiveCommands]:
         if isinstance(_cmd, list):
-            _return = []
+            _return = ConsecutiveCommands()
+            if isinstance(_cmd, ConsecutiveCommands):
+                if _cmd.short_name:
+                    _return.short_name = _cmd.short_name
+                if _cmd.description:
+                    _return.description = _cmd.description
+                _return.delay_seconds = (
+                    _cmd.delay_seconds
+                    if _cmd.delay_seconds is not None
+                    else _cmd.get_delay_seconds()
+                )
+
             for _ in _cmd:
                 _return.append(__multiple(_))
             return _return

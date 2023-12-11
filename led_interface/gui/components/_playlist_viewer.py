@@ -55,6 +55,9 @@ LOGGER = logging.getLogger("flet_core")
 LOGGER.setLevel(logging.WARNING)
 
 
+REGISTERED_MACROS = {}
+
+
 def _string_input_field(
     _attr: str, _attr_specs: Dict[str, Any], default_val: Optional[str] = None
 ) -> CustomFletControl:
@@ -132,20 +135,74 @@ def _bool_input_field(
     )
 
 
-class GenericCommandConfigurator(flt.UserControl):
+class _Configurator(flt.UserControl):
+    def __init__(self) -> None:
+        super().__init__()
+        self._async_lock = asyncio.Lock()
+        self.uuid: uuid.UUID = uuid.uuid4()
+        self.resize_handlers: Dict[Union[str, uuid.UUID], Callable] = {}
+        self.attr_to_ctrl_dict: Dict[str, CustomFletControl] = {}
+
+    async def is_valid(self) -> bool:
+        raise NotImplementedError()
+
+    async def _resize(self, e: flt.ControlEvent) -> None:
+        async with self._async_lock:
+            self._col.width = self.width
+            self._col.height = self.height
+            for _, handler in self.resize_handlers.items():
+                await handler(e)
+        await self._col.update_async()
+        await self.update_async()
+        return await e.page.update_async()
+
+    def build(self):
+        __input_controls: List[CustomFletControl] = self._build_controls()
+        self._col: flt.Column = flt.Column(
+            alignment=flt.MainAxisAlignment.CENTER,
+            controls=__input_controls,  # type: ignore
+            spacing=15,
+            scroll=flt.ScrollMode.AUTO,
+            width=self.width,
+            height=self.height,
+        )
+        self.view = self._col
+        return self.view
+
+    async def did_mount_async(self) -> None:
+        GlobalResizeHandler.add_resize_handler(self.uuid, self._resize)
+        return await super().did_mount_async()
+
+    async def will_unmount_async(self) -> None:
+        async with self._async_lock:
+            if self._col.controls:
+                # for ctrl in self._col.controls:
+                #     if isinstance(ctrl, CustomFletControl):
+                #         del self.resize_handlers[ctrl.uuid]
+                # for attr in self.attr_to_ctrl_dict:
+                #     del self.attr_to_ctrl_dict[attr]
+                self._col.controls = None
+        GlobalResizeHandler.remove_resize_handler(self.uuid)
+        return await super().will_unmount_async()
+
+    async def configure_output(self) -> List[str]:
+        """reads the the values from the configuration form stored in self.cmd_configurator
+        and configures the GenericCommand stored in self.output.
+        returns list of attribute names which could not be set.
+        """
+        raise NotImplementedError()
+
+
+class GenericCommandConfigurator(_Configurator):
     def __init__(
         self,
         cmd: Optional[GenericCommand] = None,
     ) -> None:
         super().__init__()
-        self.__async_lock = asyncio.Lock()
-        self.uuid: uuid.UUID = uuid.uuid4()
         self.cmd: Optional[GenericCommand] = cmd
-        self.resize_handlers: Dict[Union[str, uuid.UUID], Callable] = {}
-        self.attr_to_ctrl_dict: Dict[str, CustomFletControl] = {}
 
     async def is_valid(self) -> bool:
-        async with self.__async_lock:
+        async with self._async_lock:
             if not self.cmd:
                 return False
             is_valid: bool = True
@@ -159,7 +216,7 @@ class GenericCommandConfigurator(flt.UserControl):
                     pass
         return is_valid
 
-    def __build_controls(self) -> List[CustomFletControl]:
+    def _build_controls(self) -> List[CustomFletControl]:
         if not self.cmd:
             return []
 
@@ -189,58 +246,17 @@ class GenericCommandConfigurator(flt.UserControl):
                     f'unexpected attribute type: "{attr_specs[API_CONFIG_PARAM_TYPE_ID]}" for attribute "{attr}"'
                 )
 
-            async def __resize_ctrl(e: flt.ControlEvent) -> None:
-                async with self.__async_lock:
-                    _input_ctrl.width = self.width
-                await _input_ctrl.update_async()
-                return await self._col.update_async()
-                # return await self.update_async()
-                # return await e.page.update_async()
-
-            # self.resize_handlers[_input_ctrl.uuid] = __resize_ctrl
             self.attr_to_ctrl_dict[attr] = _input_ctrl
             _return.append(_input_ctrl)
-        return _return
 
-    def build(self):
-        __input_controls: List[CustomFletControl] = self.__build_controls()
-        # __input_controls.append(flt.Container(bgcolor=flt.colors.RED, height=50))
-        self._col: flt.Column = flt.Column(
-            alignment=flt.MainAxisAlignment.CENTER,
-            controls=__input_controls,  # type: ignore
-            spacing=15,
-            scroll=flt.ScrollMode.AUTO,
-            width=self.width,
-            height=self.height,
+        _input_ctrl = IntegerInput(
+            default_val=self.cmd.__getattribute__("delay_seconds"),
+            description="How many seconds to wait before executing the command?",
+            tooltip="Choose how long to wait in seconds before a command is executed. 0 means immediately execute.",
         )
-        self.view = self._col
-        return self.view
-
-    async def _resize(self, e: flt.ControlEvent) -> None:
-        async with self.__async_lock:
-            self._col.width = self.width
-            self._col.height = self.height
-            for _, handler in self.resize_handlers.items():
-                await handler(e)
-        await self._col.update_async()
-        await self.update_async()
-        return await e.page.update_async()
-
-    async def did_mount_async(self) -> None:
-        GlobalResizeHandler.add_resize_handler(self.uuid, self._resize)
-        return await super().did_mount_async()
-
-    async def will_unmount_async(self) -> None:
-        async with self.__async_lock:
-            if self._col.controls:
-                # for ctrl in self._col.controls:
-                #     if isinstance(ctrl, CustomFletControl):
-                #         del self.resize_handlers[ctrl.uuid]
-                # for attr in self.attr_to_ctrl_dict:
-                #     del self.attr_to_ctrl_dict[attr]
-                self._col.controls = None
-        GlobalResizeHandler.remove_resize_handler(self.uuid)
-        return await super().will_unmount_async()
+        self.attr_to_ctrl_dict["delay_seconds"] = _input_ctrl
+        _return.insert(0, _input_ctrl)
+        return _return
 
     async def configure_output(self) -> List[str]:
         """reads the the values from the configuration form stored in self.cmd_configurator
@@ -253,6 +269,50 @@ class GenericCommandConfigurator(flt.UserControl):
                 self.cmd.__setattr__(param, ctrl.value)
             except AssertionError:
                 malformed_params.append(param)
+        return malformed_params
+
+
+# TODO: think of generic handler for this
+class MacroConfigurator(_Configurator):
+    def __init__(
+        self,
+        cmd: _macros._MacroBaseClass = None,
+    ) -> None:
+        super().__init__()
+        self.cmd: Optional[_macros._MacroBaseClass] = cmd
+
+    async def is_valid(self) -> bool:
+        # TODO: implement as soon as configurable Macros are ready
+        async with self.__async_lock:
+            if self.cmd is not None:
+                return True
+
+    def _build_controls(self) -> List[CustomFletControl]:
+        _return = []
+        _input_ctrl = IntegerInput(
+            default_val=0,
+            description="How many seconds to wait before executing this Macro?",
+            tooltip="Choose how long to wait in seconds before the Macro is executed. 0 means immediately execute.",
+        )
+        self.attr_to_ctrl_dict["delay_seconds"] = _input_ctrl
+        _return.insert(0, _input_ctrl)
+        return _return
+
+    async def configure_output(self) -> List[str]:
+        """reads the the values from the configuration form stored in self.cmd_configurator
+        and configures the GenericCommand stored in self.output.
+        returns list of attribute names which could not be set.
+        """
+        print(f"Configuring Macro: {self.cmd}")
+        malformed_params: List[str] = []
+        for param, ctrl in self.attr_to_ctrl_dict.items():
+            try:
+                self.cmd.__setattr__(param, ctrl.value)
+            except AssertionError:
+                malformed_params.append(param)
+        if not malformed_params:
+            print(f"Configured Macro: {self.cmd}")
+            self.cmd.construct()
         return malformed_params
 
 
@@ -331,13 +391,22 @@ class CreateGenericCommandDialog(flt.UserControl):
                 )()
                 self.output = cmd
                 self.cmd_configurator: Optional[
-                    GenericCommandConfigurator
+                    _Configurator
                 ] = GenericCommandConfigurator(cmd=cmd)
                 self.cmd_configurator_container.content = self.cmd_configurator
-                # self.view.controls.append(self.cmd_configurator)
         elif self.type_selector.value == MACRO_SELECTOR_LABEL:
-            # TODO: Implement
-            raise NotImplementedError()
+            # TODO: think of generic handler for this
+            async with self.__async_lock:
+                assert self.type_selector.value
+                cmd: _macros._MacroBaseClass = getattr(
+                    _macros,
+                    e.control.value,
+                )()
+                self.output = cmd
+                self.cmd_configurator: Optional[_Configurator] = MacroConfigurator(
+                    cmd=cmd
+                )
+                self.cmd_configurator_container.content = self.cmd_configurator
         else:
             raise RuntimeError()
 
@@ -459,7 +528,7 @@ class CreateGenericCommandDialog(flt.UserControl):
 
         _options: List[flt.dropdown.Option] = []
         for lib in COMMAND_LIBS:
-            cmds: List[GenericCommand] = []
+            cmds: ConsecutiveCommands = []
             lib_contents = dir(COMMAND_LIBS[lib])
             for _ in lib_contents:
                 if not _.startswith("_"):  # remove all non GenericCommand definitions
@@ -513,19 +582,11 @@ class CreateGenericCommandDialog(flt.UserControl):
             return False
         async with self.__async_lock:
             malformed_params: List[str] = await self.cmd_configurator.configure_output()
-            # malformed_params: List[str] = []
-            # for param, ctrl in self.cmd_configurator.attr_to_ctrl_dict.items():
-            #     try:
-            #         self.output.__setattr__(param, ctrl.value)
-            #     except AssertionError:
-            #         malformed_params.append(param)
             for malformed_param in malformed_params:
                 ctrl: CustomFletControl = self.cmd_configurator.attr_to_ctrl_dict[
                     malformed_param
                 ]
                 ctrl.view.border = flt.border.all(10, flt.colors.RED)
-                # ctrl.view.bgcolor = flt.colors.RED
-                # ctrl.view.padding = 50
                 await ctrl.update_async()
             if malformed_params:
                 await self.cmd_configurator.update_async()
@@ -541,7 +602,7 @@ class Playlist(flt.UserControl):
         self,
         group: str = DEFAULT_GROUP_ID,
         tracks: Optional[
-            Union[GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]]
+            Union[GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]]
         ] = None,
         edit_mode: bool = True,
         ref: Optional[flt.Ref] = None,
@@ -573,7 +634,7 @@ class Playlist(flt.UserControl):
     async def add_cmds(
         self,
         cmds: Union[
-            GenericCommand, Sequence[Union[GenericCommand, List[GenericCommand]]]
+            GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]
         ],
     ) -> None:
         async with self._async_lock:
@@ -643,7 +704,7 @@ class Playlist(flt.UserControl):
     async def __add_track_dialog_apply(self, e: flt.ControlEvent) -> None:
         assert self.cmd_creator
 
-        if not self.cmd_creator.output:
+        if self.cmd_creator.output is None:
 
             async def close_alert(_e: flt.ControlEvent) -> None:
                 _alert.open = False
@@ -918,17 +979,17 @@ class Playlist(flt.UserControl):
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         return await super().will_unmount_async()
 
-    async def did_mount_async(self) -> None:
-        # assert self.page
-        # self.page.floating_action_button = flt.FloatingActionButton(
-        #     text="Add Item",
-        #     icon=flt.icons.ADD,
-        #     on_click=self._open_add_track_dialog,
-        #     data=self.uuid,
-        # )
+    # async def did_mount_async(self) -> None:
+    # assert self.page
+    # self.page.floating_action_button = flt.FloatingActionButton(
+    #     text="Add Item",
+    #     icon=flt.icons.ADD,
+    #     on_click=self._open_add_track_dialog,
+    #     data=self.uuid,
+    # )
 
-        # await self.page.update_async()
-        return await super().did_mount_async()
+    # await self.page.update_async()
+    # return await super().did_mount_async()
 
     async def update_async(self, update_all: bool = False) -> None:
         if update_all:
@@ -941,7 +1002,7 @@ class Playlist(flt.UserControl):
         if not self.tracks:
             return
         for i in range(0, len(self.tracks)):
-            if self.tracks[i].__is_highlighted:
+            if self.tracks[i]._is_highlighted:
                 await self.tracks[i].toggle_highlight()
 
         if isinstance(idx, int):
@@ -949,6 +1010,8 @@ class Playlist(flt.UserControl):
                 return
             if idx >= len(self.tracks):
                 return
+            await self.tracks[idx].toggle_highlight()
+            await self.tracks[idx].update_async()
         elif isinstance(idx, list):
             for i in idx:
                 if not isinstance(i, int):
@@ -968,25 +1031,29 @@ class Playlist(flt.UserControl):
 
         await self.track_column.update_async()
 
+    def get_playlist(self) -> Union[ConsecutiveCommands, GenericCommand]:
+        return [x.data for x in self.tracks]
+
 
 class Track(flt.UserControl):
     def __init__(
-        self, playlist: Playlist, cmd: Union[List[GenericCommand], GenericCommand]
+        self, playlist: Playlist, cmd: Union[ConsecutiveCommands, GenericCommand]
     ) -> None:
         super().__init__()
         assert cmd
         # self.__async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
-        self.data: Union[List[GenericCommand], GenericCommand] = cmd
+        self.data: Union[ConsecutiveCommands, GenericCommand] = cmd
         self.view: flt.Control
         self.playlist: Playlist = playlist
         self.idx_text: flt.Ref = flt.Ref[flt.Text]()
         self.cmd_editor: Optional[Union[GenericCommandConfigurator, Playlist]] = None
         self.info_text: flt.Ref = flt.Ref[flt.Text]()
         self.card: flt.Ref = flt.Ref[flt.Card]()
-        self.__is_highlighted: bool = False
+        self._is_highlighted: bool = False
         self.card_default_color: str = flt.colors.BLACK
         self.highlight_color: str = flt.colors.BLUE_ACCENT_700
+        self.delay_text: flt.Ref = flt.Ref[flt.Text]()
 
     def __build_card(
         self,
@@ -996,7 +1063,7 @@ class Track(flt.UserControl):
     ) -> flt.Card:
         text_rows: List[flt.Control] = [
             flt.Text(
-                value=f"{short_name}",  # TODO implement header derivation + descriptors
+                value=f"{short_name}",
                 size=20,
                 weight=flt.FontWeight.BOLD,
             ),
@@ -1005,7 +1072,22 @@ class Track(flt.UserControl):
         if text:
             text_rows.append(text)
 
-        # self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
+        _t: int = (
+            self.data.delay_seconds
+            if isinstance(self.data, GenericCommand)
+            else self.data.get_delay_seconds()
+        )
+        # text_rows.append(
+        #     flt.Row(
+        #         [
+        #             flt.Icon(
+        #                 flt.icons.ACCESS_TIME,
+        #                 tooltip="Delay in seconds before the command is executed.",
+        #             ),
+        #             flt.Text(value=f"{_t} s"),
+        #         ]
+        #     )
+        # )
 
         quickinfo_display: List[flt.Control] = [
             flt.Column(  # drag handle
@@ -1020,11 +1102,23 @@ class Track(flt.UserControl):
                         ]
                     ),
                 ],
-                # alignment=flt.MainAxisAlignment.START,
             ),
             flt.Column(  # actual content
                 controls=text_rows,
                 expand=True,
+            ),
+            flt.Column(
+                controls=[
+                    flt.Row(
+                        [
+                            flt.Icon(
+                                flt.icons.ACCESS_TIME,
+                                tooltip="Delay in seconds before the command is executed.",
+                            ),
+                            flt.Text(value=f"{_t} s", ref=self.delay_text),
+                        ]
+                    )
+                ]
             ),
             flt.Column(  # delete, info, edit buttons
                 controls=[flt.Row(controls=[*icon_buttons] if icon_buttons else [])],
@@ -1076,19 +1170,36 @@ class Track(flt.UserControl):
     async def update_async(self):
         self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
         await self.idx_text.current.update_async()
+        _t: int = (
+            self.data.delay_seconds
+            if isinstance(self.data, GenericCommand)
+            else self.data.get_delay_seconds()
+        )
+        self.delay_text.current.value = f"{_t} s"
+        await self.delay_text.current.update_async()
         # return await super().update_async()
 
     async def _view_macro(self, _e: flt.ControlEvent) -> None:
-        assert isinstance(self.data, list)
+        assert isinstance(self.data, ConsecutiveCommands)
         contents: List[flt.Control] = []
 
+        if self.playlist.edit_mode:
+            label: str = f"Editing Track {self.playlist.tracks.index(self) + 1}"
+        else:
+            label = f"Viewing Track {self.playlist.tracks.index(self) + 1}"
+
         app_bar: flt.AppBar = flt.AppBar(
-            title=flt.Text(f"Editing Track {self.playlist.tracks.index(self) + 1}"),
+            title=flt.Text(label),
             bgcolor=flt.colors.SURFACE_VARIANT,
             actions=[],
         )
 
         if self.playlist.edit_mode:
+            self.delay_input_ctrl = IntegerInput(
+                default_val=self.data.get_delay_seconds(),
+                description="How many seconds to wait before executing this Macro?",
+                tooltip="Choose how long to wait in seconds before the Macro is executed. 0 means immediately execute.",
+            )
 
             async def apply_changes(e: flt.ControlEvent) -> None:
                 await self.update_async()
@@ -1098,11 +1209,14 @@ class Track(flt.UserControl):
 
                 if len(self.cmd_editor.tracks) == 1:
                     __new_data = self.cmd_editor.tracks[0].data
+                    self.data = __new_data  # type: ignore
                 else:
-                    __new_data = [_.data for _ in self.cmd_editor.tracks]
-                self.data = __new_data  # type: ignore
-
-                return await exit_view(e=e)
+                    # __new_data = [_.data for _ in self.cmd_editor.tracks]
+                    self.data.clear()
+                    self.data.extend([_.data for _ in self.cmd_editor.tracks])
+                    self.data.delay_seconds = self.delay_input_ctrl.value
+                await exit_view(e=e)
+                return await self.update_async()
 
             app_bar.actions.append(
                 flt.TextButton(text="Save changes.", on_click=apply_changes)
@@ -1123,6 +1237,7 @@ class Track(flt.UserControl):
                 contents.append(flt.Text(self.data.description))
 
         if self.playlist.edit_mode:
+            contents.append(self.delay_input_ctrl)
             contents.append(
                 flt.ElevatedButton(
                     text="Add Item",
@@ -1172,18 +1287,15 @@ class Track(flt.UserControl):
         return self.view
 
     async def toggle_highlight(self, e: Optional[flt.Control] = None) -> None:
-        if not self.__is_highlighted:
+        if not self._is_highlighted:
             self.card.current.color = self.highlight_color
         else:
             self.card.current.color = self.card_default_color
-        self.__is_highlighted = not self.__is_highlighted
-        if e is not None:
-            assert e.page
-            await self.card.current.update_async()
-            # await e.page.update_async()
+        self._is_highlighted = not self._is_highlighted
+        await self.card.current.update_async()
 
     async def reset_highlight(self, e: Optional[flt.Control] = None) -> None:
-        if self.__is_highlighted:
+        if self._is_highlighted:
             await self.toggle_highlight(e=e)
 
 
@@ -1191,7 +1303,7 @@ class DraggableTrack(Track):
     def __init__(
         self,
         playlist: Playlist,
-        cmd: Union[List[GenericCommand], GenericCommand],
+        cmd: Union[ConsecutiveCommands, GenericCommand],
     ) -> None:
         super().__init__(cmd=cmd, playlist=playlist)
 
@@ -1217,14 +1329,6 @@ class DraggableTrack(Track):
                     tooltip="Delete",
                     on_click=self.__delete,
                 ),
-                # flt.Tooltip(
-                #     ref=self.info_tooltip,
-                #     content=flt.IconButton(
-                #         # ref=self.info_tooltip,
-                #         # tooltip=str(object=self.data),
-                #         icon=flt.icons.INFO_ROUNDED,
-                #     ),  # type: ignore
-                # ),
                 flt.IconButton(
                     icon=flt.icons.EDIT_ROUNDED,
                     tooltip="Edit",

@@ -8,7 +8,7 @@ from led_interface._hw_interface import (
     BaseHardwareSimulatorClass,
     hw_response_simulator,
 )
-from led_interface.led_command_lib import GenericCommand
+from led_interface.led_command_lib import ConsecutiveCommands, GenericCommand
 from led_interface.macros import InitLeds
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
@@ -97,7 +97,7 @@ class LedBackend:
 
     async def get_playlist(
         self, session_id: str
-    ) -> _tp.Sequence[_tp.Union[GenericCommand, _tp.List[GenericCommand]]]:
+    ) -> _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]]:
         if session_id == self.session_id:
             return self.cmd_player.get_playlist()
         return []
@@ -105,7 +105,7 @@ class LedBackend:
     async def set_playlist(
         self,
         session_id: str,
-        playlist: _tp.Sequence[_tp.Union[GenericCommand, _tp.List[GenericCommand]]],
+        playlist: _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]],
     ) -> bool:
         if session_id != self.session_id:
             return False
@@ -121,5 +121,23 @@ class LedBackend:
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
         return True
 
+    def _execute_cmd(self, cmd: _tp.Union[GenericCommand, ConsecutiveCommands]):
+        """
+        Regular users please do not use this!! It is used internally on startup
+        """
+        execute_cmd(cmd=cmd, executor=self.cmd_executor)
+
+    def _set_playlist(
+        self,
+        playlist: _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]],
+    ) -> None:
+        self.cmd_player.set_playlist(playlist)
+
     async def next_track_idx(self) -> int:
         return self.cmd_player.next_command_idx()
+
+    def is_playing(self) -> bool:
+        return self.cmd_player.is_playing()
+
+    def is_paused(self) -> bool:
+        return self.cmd_player.is_paused()

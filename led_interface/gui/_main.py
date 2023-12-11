@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sys
 import typing as _tp
 import uuid
 from typing import Optional
@@ -33,6 +34,7 @@ async def configure_flet_app(flt_page: _tp.Union[flt.Page, flt.ControlEvent]) ->
     else:
         raise ValueError()
 
+    page.title = "RSLM (Refrigerator-Sized LED Manager)"
     page.theme_mode = flt.ThemeMode.DARK
     GlobalResizeHandler._FLET_PAGE = page
     page.expert_mode: bool = False  # type: ignore as the attribute does not exist yet
@@ -84,17 +86,20 @@ async def _aquire_backend(page: flt.Page) -> bool:
     return False
 
 
-async def configure_backend(
-    page: flt.Page, config_file_path: str = "./hw_config.toml", simulation: bool = True
+def configure_backend(
+    config_file_path: str = "./hw_config.toml",
+    playlist_xml: str = "./default_playlist.xml",
+    simulation: bool = True,
 ) -> None:
     if not BACKEND.LED_BACKEND:
         BACKEND.configure_backend(
-            config_file=config_file_path, simulate_hardware=simulation
+            config_file=config_file_path,
+            simulate_hardware=simulation,
+            playlist_xml=playlist_xml,
         )
 
 
-async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
-    await configure_backend(page, config_file)
+async def __main(page: flt.Page) -> None:
     page.on_close = _release_backend
     page.on_disconnect = _release_backend
     page.on_logout = _release_backend
@@ -102,22 +107,46 @@ async def _main(page: flt.Page, config_file: str = "./hw_config.toml") -> None:
         await configure_flet_app(page)
 
 
-def start_gui_as_standalone() -> None:
-    routes.runs_as_webapp = False
-    loop = asyncio.get_event_loop()
-    loop.run_until_complete(
-        future=flt.app_async(target=_main, upload_dir=UPLOAD_DIR)
-    )  # type: ignore
+def start_gui_as_standalone(config_file: str = "./hw_config.toml") -> None:
+    configure_backend(config_file)
+    try:
+        routes.runs_as_webapp = False
+        loop = asyncio.get_event_loop()
+        loop.run_until_complete(
+            future=flt.app_async(target=__main, upload_dir=UPLOAD_DIR)
+        )  # type: ignore
+        if BACKEND.LED_BACKEND:
+            BACKEND.kill_backend()
+    except KeyboardInterrupt:
+        print("Received KeyboardInterrupt. Now shutting down.")
+        if BACKEND.LED_BACKEND:
+            BACKEND.kill_backend()
+        sys.exit(-1)
 
 
-def start_as_webserver(host: Optional[str] = None, port: int = 8001) -> None:
-    routes.runs_as_webapp = True
-    app: APIRouter = rest_api.api
+def start_as_webserver(
+    host: Optional[str] = None, port: int = 8001, config_file: str = "./hw_config.toml"
+) -> None:
+    configure_backend(config_file)
+    try:
+        routes.runs_as_webapp = True
+        app: APIRouter = rest_api.api
 
-    flutter_app = flet_fastapi.app(_main, upload_dir=UPLOAD_DIR, secret_key=SECRET_KEY)
-    app.mount("/gui/", flutter_app)
+        flutter_app = flet_fastapi.app(
+            __main, upload_dir=UPLOAD_DIR, secret_key=SECRET_KEY
+        )
+        app.mount("/gui/", flutter_app)
 
-    if host:
-        uvicorn.run(app, host=host, port=port)
-    else:
-        uvicorn.run(app, port=port)
+        if host:
+            uvicorn.run(app, host=host, port=port)
+        else:
+            uvicorn.run(app, port=port)
+
+        if BACKEND.LED_BACKEND:
+            BACKEND.kill_backend()
+
+    except KeyboardInterrupt:
+        print("Received KeyboardInterrupt. Now shutting down.")
+        if BACKEND.LED_BACKEND:
+            BACKEND.kill_backend()
+        sys.exit(-1)
