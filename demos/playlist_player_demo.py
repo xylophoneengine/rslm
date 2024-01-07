@@ -10,7 +10,7 @@ logging.basicConfig(level=logging.INFO)
 
 sys.path.append(os.getcwd())
 try:
-    from led_interface import (
+    from rslm import (
         BaseHardwareSimulatorClass,
         CmdExecutor,
         CommandBuilder,
@@ -18,7 +18,7 @@ try:
         GenericCommand,
         hw_response_simulator,
     )
-    from led_interface.led_command_lib.fake_test_lib import FakeCommand
+    from rslm.led_command_lib.fake_test_lib import FakeCommand
 except ImportError as ie:
     print("import error")
     raise ie

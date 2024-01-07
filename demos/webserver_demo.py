@@ -7,7 +7,7 @@ logging.basicConfig(level=logging.INFO)
 
 sys.path.append(os.getcwd())
 try:
-    from led_interface import start_as_webserver
+    from rslm import start_as_webserver
 except ImportError as ie:
     print("import error")
     raise ie

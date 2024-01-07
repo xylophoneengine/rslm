@@ -6,6 +6,8 @@ playground/**
 serial_bugs/**
 hw_documentation/**
 .uploads/**
+docu_pictures/**
+rslm_old/**
 
 # file types
 **/*.png
