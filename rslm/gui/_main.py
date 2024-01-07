@@ -107,8 +107,11 @@ async def __main(page: flt.Page) -> None:
         await configure_flet_app(page)
 
 
-def start_gui_as_standalone(config_file: str = "./hw_config.toml") -> None:
-    configure_backend(config_file)
+def start_gui_as_standalone(
+    config_file: str = "./hw_config.toml",
+    simulation: bool = True,
+) -> None:
+    configure_backend(config_file, simulation=simulation)
     try:
         routes.runs_as_webapp = False
         loop = asyncio.get_event_loop()
@@ -125,9 +128,12 @@ def start_gui_as_standalone(config_file: str = "./hw_config.toml") -> None:
 
 
 def start_as_webserver(
-    host: Optional[str] = None, port: int = 8001, config_file: str = "./hw_config.toml"
+    host: Optional[str] = None,
+    port: int = 8001,
+    config_file: str = "./hw_config.toml",
+    simulation: bool = True,
 ) -> None:
-    configure_backend(config_file)
+    configure_backend(config_file, simulation=simulation)
     try:
         routes.runs_as_webapp = True
         app: APIRouter = rest_api.api

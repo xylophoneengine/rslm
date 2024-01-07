@@ -17,17 +17,18 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
 
     playlist_container = _flt.Container(
         content=playlist,
-        height=page.height * 0.9,
+        height=page.height * 0.3,
+        # expand=False
     )
 
     button_container = _flt.Container(
         content=playlist_controller,
-        height=50,
+        height=70,
     )
 
     right_side: _flt.Control = _flt.Column(
         width=page.width * 0.49,
-        expand=True,
+        # expand=False,
         controls=[
             playlist_container,
             button_container,

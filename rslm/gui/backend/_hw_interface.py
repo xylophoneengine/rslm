@@ -88,6 +88,10 @@ class LedBackend:
         if self.session_id == session_id:
             self.cmd_player.next()
 
+    async def toggle_repeat(self, session_id: str) -> None:
+        if self.session_id == session_id:
+            self.cmd_player.toggle_repeat()
+
     async def previous(self, session_id: str) -> None:
         if self.session_id == session_id:
             self.cmd_player.previous()
@@ -138,3 +142,12 @@ class LedBackend:
 
     def is_paused(self) -> bool:
         return self.cmd_player.is_paused()
+
+    def is_repeating(self) -> None:
+        return self.cmd_player.is_repeating()
+
+    def get_remaining_time(self) -> int:
+        return self.cmd_player.get_remaining_time()
+
+    def get_cmd_delay(self) -> int:
+        return self.cmd_player.get_current_track_duration()

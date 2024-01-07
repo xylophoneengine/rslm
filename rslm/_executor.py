@@ -8,6 +8,7 @@ import tomllib_python311
 from rslm.__sigint_handling import SIGINT_RECEIVED
 from rslm._hw_interface import BaseHardwareSimulatorClass, HWInterface, execute_command
 from rslm.led_command_lib import (
+    ConsecutiveCommands,
     GenericCommand,
     cmd_carbon_copy,
     configure_generic_commands,
@@ -485,10 +486,10 @@ class CommandPlayer:
             self.stop()
             return
         self.timer = threading.Timer(
-            delay_override
+            interval=delay_override
             if delay_override
             else CommandPlayer.__get_delay_of_cmd(self.next_track),
-            self.__execute_cmd,
+            function=self.__execute_cmd,
         )
         self.__timer_start_time = perf_counter()
         self.timer.start()
@@ -510,6 +511,16 @@ class CommandPlayer:
         self.__paused = False
         self.__start_timer()
 
+    def get_current_track_duration(self) -> int:
+        if self.next_track is None:
+            return -1
+        return CommandPlayer.__get_delay_of_cmd(self.next_track)
+
+    def get_remaining_time(self) -> int:
+        if self.__timer_start_time is None:
+            return -1
+        return perf_counter() - self.__timer_start_time
+
     def pause(self) -> None:
         if not self.__playing:  # player is paused
             self.__playing = True
@@ -519,9 +530,10 @@ class CommandPlayer:
             self.__playing = False
             self.__paused = True
             assert self.__timer_start_time
-            self.__delay_override = perf_counter() - self.__timer_start_time
+            self.__delay_override = self.get_remaining_time()
             if self.timer:
                 self.timer.cancel()
+            self.__timer_start_time = None
             self.timer = None
 
     def stop(self) -> None:
@@ -536,6 +548,15 @@ class CommandPlayer:
 
     def next(self) -> None:
         if not self.__playing:
+            if (
+                self.next_track_id is None
+                or self.next_track_id >= len(self.playlist) - 1
+            ):
+                self.next_track_id = 0
+            else:
+                self.next_track_id += 1
+
+            self.next_track = self.playlist[self.next_track_id]
             return
 
         if self.timer:
@@ -561,12 +582,19 @@ class CommandPlayer:
         If, however, repeat is false, the player is stopped.
         """
         if not self.__playing:
+            if self.next_track_id is None or self.next_track_id <= 0:
+                self.next_track_id = len(self.playlist) - 1
+            else:
+                self.next_track_id -= 1
+
+            self.next_track = self.playlist[self.next_track_id]
             return
+
         if self.timer:
             self.timer.cancel()
             self.timer = None
 
-        if self.next_track_id >= 0:
+        if self.next_track_id >= len(self.playlist):
             self.next_track_id = len(self.playlist) - 1
             if self.repeat:  # exit when playlist is over
                 self.stop()
@@ -577,6 +605,13 @@ class CommandPlayer:
         self.playlist[self.next_track_id]
 
         self.__start_timer()
+
+    def toggle_repeat(self) -> bool:
+        self.repeat = not self.repeat
+        return self.repeat
+
+    def is_repeating(self) -> None:
+        return self.repeat
 
     def next_command(self) -> Union[GenericCommand, List[GenericCommand]]:
         """
@@ -608,6 +643,8 @@ class CommandPlayer:
         def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
             if isinstance(_cmd, GenericCommand):
                 return _cmd.delay_seconds
+            elif isinstance(_cmd, ConsecutiveCommands):
+                return _cmd.get_delay_seconds()
             elif isinstance(_cmd, list):
                 return __multiple(_cmd[-1])
             raise AssertionError(

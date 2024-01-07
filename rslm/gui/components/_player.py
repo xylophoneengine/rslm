@@ -21,8 +21,29 @@ class PlayerControls(_flt.UserControl):
         self.uuid: _uuid.UUID = _uuid.uuid4()
         self.playlist: _Playlist = playlist
 
+        self.total_time: _flt.Ref = _flt.Ref[_flt.TextField]()
+        self.remaining_time: _flt.Ref = _flt.Ref[_flt.TextField]()
+        self.progress_bar: _flt.Ref = _flt.Ref[_flt.ProgressBar]()
+
     def build(self):
         assert LED_BACKEND is not None
+
+        _r: int = LED_BACKEND.get_remaining_time()
+        _time_txt: _flt.Row = _flt.Row(
+            controls=[
+                _flt.Text(
+                    value=f"{_r if _r > 0 else '-'} s",
+                    ref=self.remaining_time,
+                    size=12,
+                ),
+                _flt.Text(" : ", size=12),
+                _flt.Text(
+                    f"{LED_BACKEND.get_cmd_delay()} s", ref=self.total_time, size=12
+                ),
+            ]
+        )
+
+        _progress: _flt.ProgressBar = _flt.ProgressBar(ref=self.progress_bar, value=0.0)
 
         self.play_button = _flt.IconButton(
             icon=_flt.icons.PLAY_ARROW, on_click=self.on_play_click, tooltip="Play"
@@ -41,20 +62,36 @@ class PlayerControls(_flt.UserControl):
             on_click=self.on_previous_click,
             tooltip="Previous",
         )
-        self.buttons = _flt.Row(
+        self.repeat_button = _flt.IconButton(
+            icon=_flt.icons.REPEAT_SHARP,
+            on_click=self.on_repeat_click,
+            tooltip="Repeat Playlist",
+        )
+
+        _buttons = _flt.Row(
             controls=[
                 self.previous_button,
                 self.play_button,
                 self.pause_button,
                 self.stop_button,
                 self.next_button,
+                self.repeat_button,
+                _time_txt,
             ],
             alignment=_flt.MainAxisAlignment.CENTER,
-            expand=True,
+            expand=False,
         )
 
         self.view = _flt.Container(
-            self.buttons,
+            expand=True,
+            content=_flt.Column(
+                controls=[
+                    _progress,
+                    _buttons,
+                    # _time_txt,
+                ],
+                spacing=0,
+            ),
         )
 
         self.last_idx: int = -1
@@ -69,6 +106,7 @@ class PlayerControls(_flt.UserControl):
             self.pause_button,
             self.stop_button,
             self.next_button,
+            self.repeat_button,
         ]:
             btn.selected = False
 
@@ -79,12 +117,15 @@ class PlayerControls(_flt.UserControl):
         else:
             self.stop_button.selected = True
 
+        self.repeat_button.selected = LED_BACKEND.is_repeating()
+
         for btn in [
             self.previous_button,
             self.play_button,
             self.pause_button,
             self.stop_button,
             self.next_button,
+            self.repeat_button,
         ]:
             await btn.update_async()
 
@@ -112,53 +153,100 @@ class PlayerControls(_flt.UserControl):
                 await _asyncio.sleep(delay=0.5)
 
         _asyncio.create_task(__load_tracks())
-        _asyncio.create_task(self.__highlight_current_track())
+        _asyncio.create_task(self.__track_highlight_loop())
+        _asyncio.create_task(self.__progress_update_loop())
 
     async def will_unmount_async(self) -> None:
         self.is_mounted.clear()
         return await super().will_unmount_async()
 
-    async def __highlight_current_track(self) -> None:
+    async def __track_highlight_loop(self, update_delay: float = 1.5) -> None:
         assert LED_BACKEND
         while self.is_mounted.is_set():
             if not LED_BACKEND.is_playing() or not self.page:
                 await _asyncio.sleep(delay=1.5)
                 continue
-            idx: int = await LED_BACKEND.next_track_idx()
-            # if self.last_idx == idx:
-            #     return
-            # self.last_idx = idx
-            await self.playlist.highlight_track(idx=idx)
-            await self.playlist.update_async()
-            await _asyncio.sleep(delay=1.5)
+            await self.__highlight_current_track(update_delay=update_delay)
+
+    async def __highlight_current_track(self, update_delay: float = 1.5) -> None:
+        assert LED_BACKEND
+        idx: int = await LED_BACKEND.next_track_idx()
+        await self.playlist.highlight_track(idx=idx)
+        await self.playlist.update_async()
+        await _asyncio.sleep(delay=update_delay)
+
+    async def __progress_update_loop(self, update_delay: float = 1.0) -> None:
+        assert LED_BACKEND
+        while self.is_mounted.is_set():
+            if not LED_BACKEND.is_playing() or not self.page:
+                await _asyncio.sleep(delay=2.0)
+                continue
+            await self.__update_progress()
+            await _asyncio.sleep(update_delay)
+
+    async def __update_progress(self) -> None:
+        assert LED_BACKEND
+        _remaining: int = LED_BACKEND.get_remaining_time()
+        _total: int = LED_BACKEND.get_cmd_delay()
+
+        _past: int = _total - _remaining
+
+        self.remaining_time.current.value = (
+            f"{int(_remaining) if _remaining > 0 else '-'} s"
+        )
+        print(_total)
+        self.total_time.current.value = f"{_total if _total > 0 else '-'} s"
+        await self.total_time.current.update_async()
+        await self.remaining_time.current.update_async()
+
+        if _remaining < 0 or _total < 0:
+            return
+
+        _current = 1.0 - _past / _total
+
+        self.progress_bar.current.value = _current
+        await self.total_time.current.update_async()
 
     async def on_play_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.play(self.page.session_id)
+        await self.__update_progress()
         await self.highlight_butons()
 
     async def on_pause_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.pause(self.page.session_id)
+        await self.__update_progress()
         await self.highlight_butons()
 
     async def on_stop_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.stop(self.page.session_id)
+        await self.__update_progress()
         await self.highlight_butons()
 
     async def on_next_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.next(self.page.session_id)
+        await self.__highlight_current_track(update_delay=0)
+        await self.__update_progress()
 
     async def on_previous_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.previous(self.page.session_id)
+        await self.__update_progress()
+        await self.__highlight_current_track(update_delay=0)
+
+    async def on_repeat_click(self, _e: _flt.ControlEvent) -> None:
+        if LED_BACKEND:
+            assert self.page
+            await LED_BACKEND.toggle_repeat(self.page.session_id)
+            await self.highlight_butons()
 
     async def rebuild(self):
         if LED_BACKEND:

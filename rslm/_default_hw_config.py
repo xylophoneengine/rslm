@@ -1,4 +1,4 @@
-DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
+DEFAULT_HW_CONFIG_TOML: str = r"""# author: Adrian Zwenger
 # organisation: TU Darmstadt, ALSV
 # minicom --device /dev/ttyACM0 --baudrate 115200
 # This file serves as a hardware configuration sample.
@@ -175,10 +175,10 @@ DEFAULT_HW_CONFIG_TOML: str = """# author: Adrian Zwenger
             # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
             type = "integer"
             valid_values = [1, 4]
-        
+
         [API.TEC.ch]
             # LED channel as known by LED driver
-            type = "integer"
+            type = "string"
             valid_values = ["1", "2"]
 
         [API.TEC.temp]

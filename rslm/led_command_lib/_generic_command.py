@@ -602,10 +602,9 @@ def configure_generic_commands(config_file: str) -> None:
 
         LOGGER.critical("The config file '%s' does not exist.", config_file)
         LOGGER.critical(
-            "A default config will be created in the current working directory.",
-            config_file,
+            "A default config will be created in the current working directory."
         )
-        with open("./hw_config.toml", "w") as default_config:
+        with open(config_file, "w") as default_config:
             from rslm._default_hw_config import DEFAULT_HW_CONFIG_TOML
 
             default_config.write(DEFAULT_HW_CONFIG_TOML)

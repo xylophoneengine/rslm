@@ -668,12 +668,12 @@ class Playlist(flt.UserControl):
     def build(self) -> flt.Control:
         _contents: List[flt.Control] = [flt.Text(value=self.title)]
 
-        self.track_column: flt.ListView = flt.ListView(
+        self.track_column: flt.Column = flt.Column(
             controls=[],
             spacing=0,
             # tight=False,
             expand=True,
-            # scroll=flt.ScrollMode.ALWAYS,
+            scroll=flt.ScrollMode.ALWAYS,
             # alignment=flt.MainAxisAlignment.CENTER,
         )
         for _ in self.tracks:
@@ -681,13 +681,15 @@ class Playlist(flt.UserControl):
             self.track_column.controls.append(self.__create_seperator())
 
         _contents.append(self.start_indicator)
-        _contents.append(self.track_column)
+        _contents.append(
+            # flt.ListView(controls=[self.track_column], expand=True, spacing=0)
+            self.track_column
+        )
         self.view: flt.Control = flt.Column(
             spacing=0,
             tight=False,
             expand=True,
             controls=_contents,
-            # scroll=flt.ScrollMode.ALWAYS,
         )
         return self.view
 
@@ -998,7 +1000,12 @@ class Playlist(flt.UserControl):
                     await _.update_async()
         return await super().update_async()
 
-    async def highlight_track(self, idx: Union[int, List[int]]) -> None:
+    async def highlight_track(
+        self,
+        idx: Union[int, List[int]],
+        # current_highlighted: Optional[int] = None
+    ) -> None:
+        # TODO: implement scroll to first highlighted element:
         if not self.tracks:
             return
         for i in range(0, len(self.tracks)):
@@ -1012,6 +1019,19 @@ class Playlist(flt.UserControl):
                 return
             await self.tracks[idx].toggle_highlight()
             await self.tracks[idx].update_async()
+            # if current_highlighted is None:
+            #     return
+
+            # goto = current_highlighted - self.track_column.controls.index(
+            #     self.tracks[idx]
+            # )
+            # print(goto, len(self.track_column.controls) - 1)
+            # await self.track_column.scroll_to_async(
+            #     offset=goto,
+            #     # duration=50,
+            #     # curve=flt.AnimationCurve.EASE_IN_OUT,
+            # )
+
         elif isinstance(idx, list):
             for i in idx:
                 if not isinstance(i, int):
@@ -1019,6 +1039,13 @@ class Playlist(flt.UserControl):
                 if i < 0 or i >= len(self.tracks):
                     continue
                 await self.tracks[i].toggle_highlight()
+            # if current_highlighted is None:
+            #     return
+            # await self.track_column.scroll_to_async(
+            #     offset=self.track_column.controls.index(self.tracks[idx[0]]),
+            #     # duration=500,
+            #     # curve=flt.AnimationCurve.EASE_IN_OUT,
+            # )
 
     async def reset(self, e: Optional[flt.ControlEvent] = None) -> None:
         """
@@ -1054,6 +1081,11 @@ class Track(flt.UserControl):
         self.card_default_color: str = flt.colors.BLACK
         self.highlight_color: str = flt.colors.BLUE_ACCENT_700
         self.delay_text: flt.Ref = flt.Ref[flt.Text]()
+
+    def __cmp__(self, other) -> bool:
+        if not isinstance(other, Track):
+            return False
+        return self.uuid == other.uuid
 
     def __build_card(
         self,
