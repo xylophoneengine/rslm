@@ -39,8 +39,7 @@ class FakeCommand(BaseFakeCommand):
         self.bool_val: Optional[bool] = bool(int_val) if int_val else None
 
     def _parse_cmd_result(self, msg: str) -> None:
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
         self._execution_successful_flag.set()
 
 
@@ -51,6 +50,5 @@ class FakeCustomCommand(BaseFakeCommand):
         self.integer: Optional[int] = None
 
     def _parse_cmd_result(self, msg: str) -> None:
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
         self._execution_successful_flag.set()

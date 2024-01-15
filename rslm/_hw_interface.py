@@ -1,30 +1,41 @@
-import logging
-import random
-from abc import ABC, abstractmethod
-from time import sleep
-from typing import Any, Dict, List, Optional, Union
+import abc as _abc
+import logging as _logging
+import random as _random
+import typing as _tp
+from time import sleep as _sleep
 
-import serial
+import serial as _serial
 
-from rslm.led_command_lib import GenericCommand
+from rslm.led_command_lib import GenericCommand as _GenericCommand
 
-logging.getLogger(__name__).addHandler(logging.NullHandler())
-LOGGER = logging.getLogger(__name__)
-LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
-LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
+_logging.getLogger(__name__).addHandler(_logging.NullHandler())
+_LOGGER = _logging.getLogger(__name__)
+_LOGGER_DEBUG_ENABLED: bool = _LOGGER.isEnabledFor(_logging.DEBUG)
+_LOGGER_INFO_ENABLED: bool = _LOGGER.isEnabledFor(_logging.INFO)
 
 
-class BaseHardwareSimulatorClass(ABC):
-    @abstractmethod
+class BaseHardwareSimulatorClass(_abc.ABC):
+    @_abc.abstractmethod
     def close_port(self):
         ...
 
-    @abstractmethod
+    @_abc.abstractmethod
     def execute(
         self,
-        cmd_str: Union[str, List[str]],
-    ) -> Optional[Union[str, List[Optional[str]]]]:
+        cmd_str: _tp.Union[str, _tp.List[str]],
+    ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
         ...
+
+
+class GenericHardwareSimulator(BaseHardwareSimulatorClass):
+    def close_port(self):
+        print("Simulate closing port")
+
+    def execute(
+        self,
+        cmd_str: _tp.Union[str, _tp.List[str]],
+    ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
+        print("Simulate execution of: ", cmd_str)
 
 
 class HWInterface(BaseHardwareSimulatorClass):
@@ -36,14 +47,14 @@ class HWInterface(BaseHardwareSimulatorClass):
 
     def __init__(
         self,
-        config_dict: Dict[str, Any]
+        config_dict: _tp.Dict[str, _tp.Any]
         # a dictionary containing the configuration
         # just pass the HARDWARE_CONFIG_SECTION section from the toml config file as a dict
     ) -> None:
         # the serial port as a string. in linux '/dev/tty*' and in windows 'COM*'
         self.port_url: str = config_dict["port"]
-        # the serial.Serial instance
-        self.port: serial.Serial = serial.Serial(
+        # the _serial.Serial instance
+        self.port: _serial.Serial = _serial.Serial(
             port=config_dict["port"],
             baudrate=config_dict["baudrate"],
             bytesize=config_dict["bytesize"],
@@ -69,23 +80,23 @@ class HWInterface(BaseHardwareSimulatorClass):
 
     def execute(
         self,
-        cmd_str: Union[str, List[str]],
-    ) -> Optional[Union[str, List[Optional[str]]]]:
+        cmd_str: _tp.Union[str, _tp.List[str]],
+    ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
         """
         writes the passed string to the serial port and returns the received message as a string
         throws Exceptions if something goes wrong.
         Error handling needs to be performed by the caller.
         """
 
-        def __execute_single_str(cmd: str) -> Optional[str]:
-            chunked_cmd: List[bytes] = [
+        def __execute_single_str(cmd: str) -> _tp.Optional[str]:
+            chunked_cmd: _tp.List[bytes] = [
                 bytes(cmd[_i : _i + 8], self.encoding)
                 for _i in range(0, len(cmd), self.max_serial_buffer_size)
             ]
             cmd_echo: str = ""
             for chunk in chunked_cmd:
                 _actual_l: int = len(chunk)
-                _l: Optional[int] = self.port.write(chunk)
+                _l: _tp.Optional[int] = self.port.write(chunk)
                 assert (
                     _l is not None
                 ), "Expected number of written bytes. Received None."
@@ -94,7 +105,7 @@ class HWInterface(BaseHardwareSimulatorClass):
                 ), f"Message was {_actual_l} bytes long, but {_l} were written."
                 cmd_echo += self.port.read(_actual_l).decode(self.encoding)
             if cmd != cmd_echo:
-                LOGGER.critical(
+                _LOGGER.critical(
                     """
         Unknown error. Sent message and message confirmation are not identical.
         Sent Message: %s
@@ -117,8 +128,8 @@ class HWInterface(BaseHardwareSimulatorClass):
             ).decode(self.encoding)
             return answer
 
-        def __execute_list_of_str(cmds: List[str]) -> List[Optional[str]]:
-            _return: List[Optional[str]] = []
+        def __execute_list_of_str(cmds: _tp.List[str]) -> _tp.List[_tp.Optional[str]]:
+            _return: _tp.List[_tp.Optional[str]] = []
             for _cmd in cmds:
                 _return.append(__execute_single_str(_cmd))
             # return list(map(__execute_single_str, cmds))
@@ -126,7 +137,7 @@ class HWInterface(BaseHardwareSimulatorClass):
 
         try:
             if not self.port.is_open:
-                LOGGER.error(
+                _LOGGER.error(
                     "Serial port was closed. Re-opening and flushing buffers. Est. dur.: 1s."
                 )
                 self.port.open()
@@ -134,11 +145,11 @@ class HWInterface(BaseHardwareSimulatorClass):
                 self.port.write(bytes(self.LF, self.encoding))
                 self.port.write(bytes(self.LF, self.encoding))
                 self.port.read_all()
-                sleep(0.5)
+                _sleep(0.5)
                 self.port.reset_input_buffer()
                 self.port.reset_output_buffer()
-                sleep(0.5)
-                # raise serial.SerialTimeoutException('Write timeout')  # for test purposes
+                _sleep(0.5)
+                # raise _serial.SerialTimeoutException('Write timeout')  # for test purposes
 
             assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
             if isinstance(cmd_str, str):
@@ -147,21 +158,21 @@ class HWInterface(BaseHardwareSimulatorClass):
                 for _ in cmd_str:
                     isinstance(_, str)
                 return __execute_list_of_str(cmd_str)
-            raise AssertionError("Expected str or List[str]")
+            raise AssertionError("Expected str or _tp.List[str]")
 
-        except serial.SerialTimeoutException as ser_timeout:
-            LOGGER.critical("Serial Timeout. Consider re-connecting serial device.")
-            LOGGER.exception(ser_timeout)
+        except _serial.SerialTimeoutException as ser_timeout:
+            _LOGGER.critical("Serial Timeout. Consider re-connecting serial device.")
+            _LOGGER.exception(ser_timeout)
             self.port.close()
-        except serial.SerialException as ser_except:
-            LOGGER.critical(
+        except _serial.SerialException as ser_except:
+            _LOGGER.critical(
                 "Serial Error. This should not happen. Please research reason."
             )
-            LOGGER.exception(ser_except)
+            _LOGGER.exception(ser_except)
             self.port.close()
         except Exception as _e:
-            LOGGER.critical("Unexpected exception.")
-            LOGGER.exception(_e)
+            _LOGGER.critical("Unexpected exception.")
+            _LOGGER.exception(_e)
             raise _e
 
     def close_port(self) -> None:
@@ -169,10 +180,10 @@ class HWInterface(BaseHardwareSimulatorClass):
             self.port.close()
 
 
-def hw_response_simulator(hw: HWInterface, cmd_str: GenericCommand) -> None:
+def hw_response_simulator(hw: HWInterface, cmd_str: _GenericCommand) -> None:
     try:
-        if LOGGER_INFO_ENABLED:
-            LOGGER.info(
+        if _LOGGER_INFO_ENABLED:
+            _LOGGER.info(
                 "finished simulating : %s",
                 str(cmd_str),
             )
@@ -180,8 +191,9 @@ def hw_response_simulator(hw: HWInterface, cmd_str: GenericCommand) -> None:
             return  # cmd_str
         _: str = cmd_str.get_executable_string()
         cmd_str.set_cmd_result(
-            "".join(random.sample(str(_), len(str(_)))), ignore_result_check=True
-        )  # random string response
+            "".join(_random.sample(str(_), len(str(_)))), ignore_result_check=True
+        )  # random string response and do not check result as we are simulating
+        cmd_str.set_cmd_as_executed()
         return  # cmd_str
     except KeyboardInterrupt as _k:
         raise _k
@@ -190,7 +202,9 @@ def hw_response_simulator(hw: HWInterface, cmd_str: GenericCommand) -> None:
 
 
 def execute_command(
-    hw: HWInterface, cmd: Union[GenericCommand, List[GenericCommand]], retries: int = 2
+    hw: HWInterface,
+    cmd: _tp.Union[_GenericCommand, _tp.List[_GenericCommand]],
+    retries: int = 2,
 ) -> None:
     """
     reference wrapper function implementation
@@ -199,42 +213,42 @@ def execute_command(
     """
 
     def __execute_single_command(
-        _hw: HWInterface, _cmd: GenericCommand, _retries: int
+        _hw: HWInterface, _cmd: _GenericCommand, _retries: int
     ) -> bool:
         for retry_num in range(_retries):
             try:
-                result: Optional[Union[str, List[Optional[str]]]] = _hw.execute(
-                    _cmd.get_executable_string()
-                )
+                result: _tp.Optional[
+                    _tp.Union[str, _tp.List[_tp.Optional[str]]]
+                ] = _hw.execute(_cmd.get_executable_string())
                 _cmd.set_cmd_as_executed()
                 if result and isinstance(result, str):
                     _cmd.set_cmd_result(result)
                     return True
                 return False
             except KeyboardInterrupt as _k:
-                if LOGGER_INFO_ENABLED:
-                    LOGGER.info("Encountered KeyboardInterrupt.")
+                if _LOGGER_INFO_ENABLED:
+                    _LOGGER.info("Encountered KeyboardInterrupt.")
                 raise _k
             except Exception as e:
-                LOGGER.exception("Encountered unexpected Exception.")
+                _LOGGER.exception("Encountered unexpected Exception.")
                 if retry_num < retries - 1:
                     continue
                 raise e
         return False
 
     def __execute_multiple_command(
-        _hw: HWInterface, _cmds: List[GenericCommand], _retries: int
+        _hw: HWInterface, _cmds: _tp.List[_GenericCommand], _retries: int
     ) -> None:
         for cmd in _cmds:
             success: bool = __execute_single_command(_hw, cmd, _retries)
             if not success:
                 break
 
-    if isinstance(cmd, GenericCommand):
+    if isinstance(cmd, _GenericCommand):
         __execute_single_command(hw, cmd, retries)
     elif isinstance(cmd, list):
         for _ in cmd:
-            assert isinstance(_, GenericCommand)
+            assert isinstance(_, _GenericCommand)
         __execute_multiple_command(hw, cmd, retries)
     else:
         raise AssertionError(f"Input is not of type GenericCommand. It is {type(cmd)}")

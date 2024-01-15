@@ -54,8 +54,7 @@ class LedVersion(_BaseLedCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
 
         if "invalid bus or address" in msg:
             self._execution_successful_flag.clear()
@@ -106,8 +105,7 @@ class LedConfig(_BaseLedCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
 
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
 
@@ -149,8 +147,8 @@ class LedPwm(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\r", "")
-        self._hw_return_val = _msg
-        self._hw_return_val_dict = {"msg": _msg}
+        super()._parse_cmd_result(_msg)
+        self._hw_return_val_dict["msg"] = _msg
         _msg = _msg.replace(" ", "")
 
         if "notok" == _msg:
@@ -181,8 +179,8 @@ class AdvancedLedPwm(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(_msg)
+        self._hw_return_val_dict["msg"] = _msg
         if _msg == "ok":
             self._execution_successful_flag.set()
         elif _msg == "wrongchannel":
@@ -208,8 +206,7 @@ class LedFreq(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\r", "")
-        self._hw_return_val = _msg
-        self._hw_return_val_dict = {"msg": _msg}
+        super()._parse_cmd_result(_msg)
         _msg = _msg.replace(" ", "")
         if "notok" == _msg:
             self._execution_successful_flag.clear()
@@ -239,8 +236,7 @@ class AdvancedLedFreq(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\r", "")
-        self._hw_return_val = _msg
-        self._hw_return_val_dict = {"msg": _msg}
+        super()._parse_cmd_result(_msg)
         _msg = _msg.replace(" ", "")
         if "notok" == _msg:
             self._execution_successful_flag.clear()
@@ -273,8 +269,7 @@ class LedCurrent(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
         if _msg == "ok":
             self._execution_successful_flag.set()
         elif _msg == "notok":
@@ -307,8 +302,7 @@ class AdvancedLedCurrent(_BaseLedCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
         if _msg == "ok":
             self._execution_successful_flag.set()
         elif _msg == "wrongchannel":
@@ -336,9 +330,7 @@ class LedDriverPwm(_BaseLedCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
 
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "invalidbusoraddress" in _msg or "wrongchannel" in _msg:
@@ -368,9 +360,7 @@ class LedDriverDac(_BaseLedCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
 
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "invalidbusoraddress" in _msg or "wrongchannel" in _msg:
@@ -397,6 +387,8 @@ class LedEnable(_BaseLedCommand):
         super()._parse_cmd_result(msg)
         if "enabled" not in msg:
             self._execution_successful_flag.clear()
+        else:
+            self._execution_successful_flag.set()
 
 
 class LedDisable(_BaseLedCommand):
@@ -412,6 +404,8 @@ class LedDisable(_BaseLedCommand):
         super()._parse_cmd_result(msg)
         if "disabled" not in msg:
             self._execution_successful_flag.clear()
+        else:
+            self._execution_successful_flag.set()
 
 
 class LedRescan(_BaseLedCommand):
@@ -436,8 +430,7 @@ class LedRescan(_BaseLedCommand):
             msg,
         )
         assert match, "Led rescan Unsuccessful."
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
         self._execution_successful_flag.set()
 
 
@@ -469,7 +462,8 @@ class LedStatus(_BaseLedCommand):
         self.advanced_usage = True
 
     def _parse_cmd_result(self, msg: str) -> None:
-        output = {}
+        super()._parse_cmd_result(msg)
+        output = self._hw_return_val_dict
         _ = list(filter(None, _re.split(pattern=r"(Board\s\d+)", string=msg)))
         if _[0] == "\n":
             _ = _[1:]
@@ -525,7 +519,6 @@ class LedStatus(_BaseLedCommand):
 
             output[board_name] = board_info_dict
 
-        self._hw_return_val = msg
         output["msg"] = msg
         self._hw_return_val_dict = output
         self._execution_successful_flag.set()

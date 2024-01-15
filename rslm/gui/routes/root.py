@@ -15,15 +15,15 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
     )
     playlist_controller = PlayerControls(playlist=playlist)
 
-    playlist_container = _flt.Container(
-        content=playlist,
-        height=page.height * 0.3,
-        # expand=False
-    )
-
     button_container = _flt.Container(
         content=playlist_controller,
         height=70,
+    )
+
+    playlist_container = _flt.Container(
+        content=playlist,
+        height=page.height - button_container.height - 10,  # type: ignore
+        # expand=False
     )
 
     right_side: _flt.Control = _flt.Column(

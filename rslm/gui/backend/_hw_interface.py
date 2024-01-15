@@ -4,23 +4,15 @@ import typing as _tp
 from queue import Queue
 
 from rslm._executor import CmdExecutor, CommandPlayer, execute_cmd
-from rslm._hw_interface import BaseHardwareSimulatorClass, hw_response_simulator
+from rslm._hw_interface import GenericHardwareSimulator, hw_response_simulator
 from rslm.led_command_lib import ConsecutiveCommands, GenericCommand
+from rslm.led_command_lib.tec import TecStatus
 from rslm.macros import InitLeds
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
-
-class SimulatedHardware(BaseHardwareSimulatorClass):
-    def close_port(self):
-        print("Simulate closing port")
-
-    def execute(
-        self,
-        cmd_str: _tp.Union[str, _tp.List[str]],
-    ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
-        print("Simulate execution of: ", cmd_str)
+MONITORING_CMD: GenericCommand.__class__ = TecStatus
 
 
 class LedBackend:
@@ -30,8 +22,9 @@ class LedBackend:
         simulate_hardware: bool = True,
     ) -> None:
         # configure_generic_commands(config_file=config_file)
+        self.__simulation_mode: bool = simulate_hardware
         self.cmd_executor: CmdExecutor = CmdExecutor(
-            hw_interface=SimulatedHardware() if simulate_hardware else None,
+            hw_interface=GenericHardwareSimulator() if simulate_hardware else None,
             hw_response_callable=hw_response_simulator if simulate_hardware else None,
             config_file=config_file,
         )
@@ -40,6 +33,17 @@ class LedBackend:
         self.cmd_player: CommandPlayer = CommandPlayer(
             cmds=[], executor=self.cmd_executor
         )
+
+        self.__monitor_result: _tp.Optional[GenericCommand] = None
+
+    def get_monitoring_result(self) -> _tp.Optional[_tp.Dict[str, _tp.Any]]:
+        if not self.__monitor_result:
+            return {}
+        return self.__monitor_result.get_cmd_result_as_dict()
+
+    async def _monitoring_loop(self, cmd_executor: CmdExecutor) -> None:
+        while True:
+            await _asyncio.sleep(1.5)
 
     async def aquire(self, session_id: str) -> bool:
         if session_id == self.session_id:
@@ -70,8 +74,12 @@ class LedBackend:
         self.async_lock.release()
 
     async def play(self, session_id: str) -> None:
-        if self.session_id == session_id:
-            self.cmd_player.play()
+        if not self.session_id == session_id:
+            return
+        if self.cmd_player.is_paused():
+            self.cmd_player.pause()
+            return
+        self.cmd_player.play()
 
     async def pause(self, session_id: str) -> None:
         if self.session_id == session_id:
@@ -143,11 +151,14 @@ class LedBackend:
     def is_paused(self) -> bool:
         return self.cmd_player.is_paused()
 
-    def is_repeating(self) -> None:
+    def is_repeating(self) -> bool:
         return self.cmd_player.is_repeating()
 
-    def get_remaining_time(self) -> int:
-        return self.cmd_player.get_remaining_time()
+    def get_progressed_time(self) -> float:
+        return self.cmd_player.get_progressed_time()
 
-    def get_cmd_delay(self) -> int:
+    def get_cmd_delay(self) -> float:
         return self.cmd_player.get_current_track_duration()
+
+    def is_simulating(self) -> bool:
+        return self.__simulation_mode

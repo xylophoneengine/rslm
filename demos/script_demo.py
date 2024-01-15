@@ -68,10 +68,10 @@ def main(executor: CmdExecutor):
 
     for _c in cmd:
         try:
-            assert _c.was_executed()
-            assert _c.execution_successful()
-            assert _c.get_cmd_result_as_dict()
-            assert _c.get_cmd_result_as_str()
+            assert _c.was_executed(), "1"
+            assert _c.execution_successful(), "2"
+            assert _c.get_cmd_result_as_dict(), "3"
+            assert _c.get_cmd_result_as_str(), "4"
             # if SIMULATE_ONLY:
             #     continue
             # print(_c.get_cmd_result_as_dict())
@@ -82,7 +82,8 @@ def main(executor: CmdExecutor):
             #     "patch": "0",
             #     "sim": True,
             # }
-        except AssertionError:
+        except AssertionError as e:
+            print(e)
             borked_counter += 1
 
     executor.stop_processing_thread()

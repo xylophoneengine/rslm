@@ -4,11 +4,7 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
 try:
-    from rslm.gui import (  # noqa: F401
-        GlobalResizeHandler,
-        start_as_webserver,
-        start_gui_as_standalone,
-    )
+    from rslm.gui import *  # noqa: F403, F401
 except ImportError as e:
     raise e
 
@@ -21,6 +17,7 @@ except ImportError as e:
 try:
     from rslm._hw_interface import (  # noqa: F401
         BaseHardwareSimulatorClass,
+        GenericHardwareSimulator,
         HWInterface,
         execute_command,
         hw_response_simulator,

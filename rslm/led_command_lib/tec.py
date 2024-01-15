@@ -99,9 +99,9 @@ class TecStatus(_BaseTecCommand):
                 output[board_name] = info_dict
             return output
 
-        self._hw_return_val = msg
-        self._hw_return_val_dict = __parse_tec_status(tec_status_str=msg)
-        self._hw_return_val_dict["msg"] = msg
+        assert msg
+        super()._parse_cmd_result(msg)
+        self._hw_return_val_dict.update(__parse_tec_status(tec_status_str=msg))
         self._execution_successful_flag.set()
 
 

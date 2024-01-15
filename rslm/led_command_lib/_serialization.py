@@ -1,7 +1,7 @@
 import importlib
 import logging
 import xml.etree.ElementTree as ET
-from typing import Any, List, Union
+from typing import Any, List, Optional, Sequence, Union
 
 from rslm.led_command_lib._generic_command import (
     API_CONFIG_PARAM_TYPE_BOOL_ID,
@@ -79,7 +79,8 @@ def serialize_generic_command_program(
 
 def deserialize_generic_command_program(
     xml_root: Union[ET.ElementTree, str]
-) -> Union[GenericCommand, List[GenericCommand]]:
+) -> Union[GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]]:
+    # Union[GenericCommand, List[GenericCommand]]:
     """
     this methods takes xml serialized GenericCommands as input and returns a recursive list of
     GenericCommands.
@@ -89,7 +90,8 @@ def deserialize_generic_command_program(
 
     def __deserialize(
         _xml_element: ET.Element,
-    ) -> Union[GenericCommand, List[GenericCommand]]:
+    ) -> Union[GenericCommand, Sequence[Union[GenericCommand, ConsecutiveCommands]]]:
+        # Union[GenericCommand, List[GenericCommand]]:
         program: List[Any] = ConsecutiveCommands()
         if (
             _xml_element.tag == "LedCommandPlaylist"
@@ -99,7 +101,9 @@ def deserialize_generic_command_program(
                 program.short_name = _xml_element.get("name")
 
             if "delay_seconds" in _xml_element.attrib:
-                program.delay_seconds = int(_xml_element.get("delay_seconds"))
+                _: Optional[str] = _xml_element.get("delay_seconds")
+                assert _
+                program.delay_seconds = int(_)
 
             for child in _xml_element:
                 if child.tag == "description":

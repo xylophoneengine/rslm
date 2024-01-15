@@ -27,7 +27,8 @@ def configure_backend(
         if not _os.path.exists(playlist_xml):
             return
 
-        LED_BACKEND._set_playlist(deserialize_generic_command_program(playlist_xml))
+        _playlist = deserialize_generic_command_program(playlist_xml)
+        LED_BACKEND._set_playlist(playlist=_playlist)  # type: ignore
 
 
 def kill_backend() -> None:

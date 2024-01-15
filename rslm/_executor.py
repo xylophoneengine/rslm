@@ -407,8 +407,8 @@ class CommandPlayer:
         self.__timer_start_time: Optional[float] = None
         """time as float when the last timer was started"""
 
-        self.__delay_override: Optional[float] = None
-        """stores how much time was left on the timer if player was paused"""
+        self.__delay_override: List[float] = []
+        """stores how much time was left on the timer if player was paused in last position of list"""
 
         self.retries: int = retries
         """number of retries when a track fails to play"""
@@ -492,6 +492,7 @@ class CommandPlayer:
             function=self.__execute_cmd,
         )
         self.__timer_start_time = perf_counter()
+        # self.__delay_override = []
         self.timer.start()
 
     def play(self) -> None:
@@ -511,26 +512,40 @@ class CommandPlayer:
         self.__paused = False
         self.__start_timer()
 
-    def get_current_track_duration(self) -> int:
+    def get_current_track_duration(self) -> float:
         if self.next_track is None:
             return -1
         return CommandPlayer.__get_delay_of_cmd(self.next_track)
 
-    def get_remaining_time(self) -> int:
-        if self.__timer_start_time is None:
-            return -1
-        return perf_counter() - self.__timer_start_time
+    def get_progressed_time(self) -> float:
+        assert self.next_track
+        _t: float = 0.0
+        if self.__timer_start_time:
+            _t += perf_counter() - self.__timer_start_time
+
+        if self.__delay_override:
+            assert self.next_track
+            _d: float = CommandPlayer.__get_delay_of_cmd(self.next_track)
+            for _ in self.__delay_override:
+                _t += _d - _
+                _d = _
+
+        return _t
 
     def pause(self) -> None:
         if not self.__playing:  # player is paused
             self.__playing = True
             self.__paused = False
-            self.__start_timer(self.__delay_override)
+            self.__start_timer(self.__delay_override[-1])
         else:  # player is running
             self.__playing = False
             self.__paused = True
             assert self.__timer_start_time
-            self.__delay_override = self.get_remaining_time()
+            assert self.next_track
+            self.__delay_override.append(
+                CommandPlayer.__get_delay_of_cmd(self.next_track)
+                - self.get_progressed_time()
+            )
             if self.timer:
                 self.timer.cancel()
             self.__timer_start_time = None
@@ -544,9 +559,12 @@ class CommandPlayer:
         self.__paused = False
         self.next_track = None if not self.playlist else self.playlist[0]
         self.next_track_id = 0
+        self.__delay_override = []
+        self.__timer_start_time = None
         self.prev_results = None
 
     def next(self) -> None:
+        self.__delay_override = []
         if not self.__playing:
             if (
                 self.next_track_id is None
@@ -610,7 +628,7 @@ class CommandPlayer:
         self.repeat = not self.repeat
         return self.repeat
 
-    def is_repeating(self) -> None:
+    def is_repeating(self) -> bool:
         return self.repeat
 
     def next_command(self) -> Union[GenericCommand, List[GenericCommand]]:
@@ -632,7 +650,7 @@ class CommandPlayer:
         return True if self.__paused else False
 
     @staticmethod
-    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
+    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
         """
         Returns time in seconds to wait before executing a command.
         Commands which are grouped and need to be executed directly one after the other are
@@ -640,7 +658,7 @@ class CommandPlayer:
         is used.
         """
 
-        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
+        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
             if isinstance(_cmd, GenericCommand):
                 return _cmd.delay_seconds
             elif isinstance(_cmd, ConsecutiveCommands):
@@ -653,7 +671,7 @@ class CommandPlayer:
 
         return __multiple(cmd)
 
-    def get_playlist(self) -> Sequence[Union[GenericCommand, List[GenericCommand]]]:
+    def get_playlist(self) -> Sequence[Union[GenericCommand, ConsecutiveCommands]]:
         return cmd_carbon_copy(self.playlist)  # type: ignore
 
     def set_playlist(

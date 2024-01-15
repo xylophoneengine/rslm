@@ -116,8 +116,8 @@ def start_gui_as_standalone(
         routes.runs_as_webapp = False
         loop = asyncio.get_event_loop()
         loop.run_until_complete(
-            future=flt.app_async(target=__main, upload_dir=UPLOAD_DIR)
-        )  # type: ignore
+            future=flt.app_async(target=__main, upload_dir=UPLOAD_DIR)  # type: ignore
+        )
         if BACKEND.LED_BACKEND:
             BACKEND.kill_backend()
     except KeyboardInterrupt:

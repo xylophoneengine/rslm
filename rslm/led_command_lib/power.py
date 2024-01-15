@@ -52,9 +52,7 @@ class PowerStatus(_BasePowerCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
+        super()._parse_cmd_result(msg)
 
         # check board activity
         matches: _tp.List[_tp.Any] = _re.findall(
@@ -119,6 +117,7 @@ class PowerHss(_BasePowerCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
         super()._parse_cmd_result(msg)
+        self._execution_successful_flag.set()
         _msg: str = msg.replace("\n", "").replace("\r", "").replace(" ", "")
         if "ok" not in _msg:
             self._execution_successful_flag.clear()

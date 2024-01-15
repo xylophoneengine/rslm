@@ -22,18 +22,18 @@ class PlayerControls(_flt.UserControl):
         self.playlist: _Playlist = playlist
 
         self.total_time: _flt.Ref = _flt.Ref[_flt.TextField]()
-        self.remaining_time: _flt.Ref = _flt.Ref[_flt.TextField]()
+        self.progressed_time: _flt.Ref = _flt.Ref[_flt.TextField]()
         self.progress_bar: _flt.Ref = _flt.Ref[_flt.ProgressBar]()
 
     def build(self):
         assert LED_BACKEND is not None
 
-        _r: int = LED_BACKEND.get_remaining_time()
+        _r: float = LED_BACKEND.get_progressed_time()
         _time_txt: _flt.Row = _flt.Row(
             controls=[
                 _flt.Text(
                     value=f"{_r if _r > 0 else '-'} s",
-                    ref=self.remaining_time,
+                    ref=self.progressed_time,
                     size=12,
                 ),
                 _flt.Text(" : ", size=12),
@@ -175,7 +175,7 @@ class PlayerControls(_flt.UserControl):
         await self.playlist.update_async()
         await _asyncio.sleep(delay=update_delay)
 
-    async def __progress_update_loop(self, update_delay: float = 1.0) -> None:
+    async def __progress_update_loop(self, update_delay: float = 0.3) -> None:
         assert LED_BACKEND
         while self.is_mounted.is_set():
             if not LED_BACKEND.is_playing() or not self.page:
@@ -186,45 +186,53 @@ class PlayerControls(_flt.UserControl):
 
     async def __update_progress(self) -> None:
         assert LED_BACKEND
-        _remaining: int = LED_BACKEND.get_remaining_time()
-        _total: int = LED_BACKEND.get_cmd_delay()
+        _progress: float = LED_BACKEND.get_progressed_time()
+        _total: float = LED_BACKEND.get_cmd_delay()
 
-        _past: int = _total - _remaining
+        print(_progress, _total)
 
-        self.remaining_time.current.value = (
-            f"{int(_remaining) if _remaining > 0 else '-'} s"
+        self.progressed_time.current.value = (
+            f"{int(_progress) if _progress > 0 else '-'} s"
         )
-        print(_total)
         self.total_time.current.value = f"{_total if _total > 0 else '-'} s"
         await self.total_time.current.update_async()
-        await self.remaining_time.current.update_async()
+        await self.progressed_time.current.update_async()
 
-        if _remaining < 0 or _total < 0:
+        if _progress < 0 or _total < 0:
+            self.progress_bar.current.value = 0.0
+            await self.progress_bar.current.update_async()
             return
 
-        _current = 1.0 - _past / _total
+        _current = _progress / _total
 
         self.progress_bar.current.value = _current
-        await self.total_time.current.update_async()
+        await self.progress_bar.current.update_async()
 
     async def on_play_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
-        await LED_BACKEND.play(self.page.session_id)
+        if LED_BACKEND.is_playing():
+            return
+        elif LED_BACKEND.is_paused():
+            await LED_BACKEND.pause(self.page.session_id)
+        else:
+            await LED_BACKEND.play(self.page.session_id)
         await self.__update_progress()
         await self.highlight_butons()
 
     async def on_pause_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
-        await LED_BACKEND.pause(self.page.session_id)
-        await self.__update_progress()
-        await self.highlight_butons()
+        if LED_BACKEND.is_playing():
+            await LED_BACKEND.pause(self.page.session_id)
+            await self.__update_progress()
+            await self.highlight_butons()
 
     async def on_stop_click(self, e: _flt.ControlEvent) -> None:
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.stop(self.page.session_id)
+        await self.__highlight_current_track(update_delay=0)
         await self.__update_progress()
         await self.highlight_butons()
 
@@ -250,6 +258,7 @@ class PlayerControls(_flt.UserControl):
 
     async def rebuild(self):
         if LED_BACKEND:
+            assert self.page
             await self.playlist.reset()
             await self.playlist.add_cmds(
                 await LED_BACKEND.get_playlist(session_id=self.page.session_id)

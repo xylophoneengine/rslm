@@ -47,6 +47,8 @@ class Info(_BaseCommonCommand):
         super().__init__("info", [])
 
     def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        super()._parse_cmd_result(msg)
         match = _re.search(
             r"(?P<major>\d+)(?:\.(?P<minor>\d+))(?:\.(?P<patch>\d+))(?:(?P<simu>-simulation))?",
             # "Software version: <major>.<minor>.<patch>[-simulation]""
@@ -61,14 +63,14 @@ class Info(_BaseCommonCommand):
         assert minor, "Unable to determine minor software revision."
         assert patch, "Unable to determine software patch revision."
 
-        self._hw_return_val = msg
-        self._hw_return_val_dict = {
-            "msg": msg,
-            "major": major,
-            "minor": minor,
-            "patch": patch,
-            "sim": sim,
-        }
+        self._hw_return_val_dict.update(
+            {
+                "major": major,
+                "minor": minor,
+                "patch": patch,
+                "sim": sim,
+            }
+        )
         self._execution_successful_flag.set()
 
 
@@ -84,7 +86,7 @@ class Restart(_BaseCommonCommand):
     def _parse_cmd_result(self, msg: str) -> None:
         _sleep(secs=2)
         self._hw_return_val = None
-        self._hw_return_val_dict = None
+        self._hw_return_val_dict = {}
         self._execution_successful_flag.set()
 
 
@@ -99,8 +101,7 @@ class Stop(_BaseCommonCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert "ok" in msg, "Stop command was not acknowledged by the serial device."
-        self._hw_return_val = "ok"
-        self._hw_return_val_dict = {"msg": "ok"}
+        super()._parse_cmd_result("ok")
         self._execution_successful_flag.set()
 
 
@@ -118,8 +119,7 @@ class StatusLed(_BaseCommonCommand):
         assert (
             "ok" in msg
         ), "Status-LED test command was not acknowledged by the serial device."
-        self._hw_return_val = "ok"
-        self._hw_return_val_dict = {"msg": "ok"}
+        super()._parse_cmd_result("ok")
         self._execution_successful_flag.set()
 
 
@@ -149,9 +149,10 @@ class GameModeStatus(_BaseCommonCommand):
         assert match, "Unable to parse message from serial device."
         status: str = match.group("status")
         assert status, "Unable to determine if gamemode is active"
+        super()._parse_cmd_result(msg)
         status_bool: bool = bool(int(status))  # 0->off; not 0 -> on
         self._hw_return_val = "ok"
-        self._hw_return_val_dict = {"msg": msg, "status": status_bool}
+        self._hw_return_val_dict.update({"status": status_bool})
         self._execution_successful_flag.set()
 
 
@@ -175,8 +176,7 @@ class GameMode(_BaseCommonCommand):
         assert (
             "ok" in msg
         ), "Gamemmode command was not acknowledged by the serial device."
-        self._hw_return_val = "ok"
-        self._hw_return_val_dict = {"msg": "ok"}
+        super()._parse_cmd_result("ok")
         self._execution_successful_flag.set()
 
 
@@ -200,7 +200,8 @@ class Memory(_BaseCommonCommand):
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
-        self._hw_return_val = msg
+        super()._parse_cmd_result(msg)
+        # self._hw_return_val = msg
 
         match: _tp.Optional[_re.Match] = _re.search(
             pattern=r"Total heap space:\s+(?P<total>\d+)\s+Free heap space:\s+(?P<free>\d+)\s+Lowest free heap space:\s+(?P<lowest>\d+)",  # noqa: E501
@@ -217,10 +218,11 @@ class Memory(_BaseCommonCommand):
         lowest_heap: str = match.group("lowest")
         assert lowest_heap, "Unable to parse lowest free heap size"
 
-        self._hw_return_val_dict = {
-            "total heap": total_heap,
-            "free heap": free_heap,
-            "lowest free heap": lowest_heap,
-            "msg": msg,
-        }
+        self._hw_return_val_dict.update(
+            {
+                "total heap": total_heap,
+                "free heap": free_heap,
+                "lowest free heap": lowest_heap,
+            }
+        )
         self._execution_successful_flag.set()

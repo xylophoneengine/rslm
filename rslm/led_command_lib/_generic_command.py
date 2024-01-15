@@ -2,6 +2,7 @@ import importlib
 import logging
 import sys
 import threading
+import time as _time
 import types
 import uuid
 import xml.etree.ElementTree as ET
@@ -86,7 +87,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         self._hw_return_val: Optional[str] = None
         """the return value from hardware as a string"""
 
-        self._hw_return_val_dict: Optional[Dict[str, Any]] = None
+        self._hw_return_val_dict: Dict[str, Any] = {}
         """the return value from hardware as a dict"""
 
         self.needs_gamemode: bool = needs_gamemode
@@ -180,7 +181,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         """
         if ignore_result_check:
             self._hw_return_val = msg
-            self._hw_return_val_dict = {"msg": msg}
+            self._hw_return_val_dict = {"msg": msg, "timestamp": _time.time()}
             self._execution_successful_flag.set()
             return
         self._parse_cmd_result(msg=msg)
@@ -209,8 +210,8 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         An AssertionError is propagated to the caller of this method if result is not valid.
         """
         self._hw_return_val = msg
-        self._hw_return_val_dict = {"msg": msg}
-        self._execution_successful_flag.set()
+        self._hw_return_val_dict = {"msg": msg, "timestamp": _time.time()}
+        # self._execution_successful_flag.set()
 
     def get_cmd_result_as_dict(self) -> Optional[Dict[str, Any]]:
         """the execution result of this command is accessed with this method
@@ -218,7 +219,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         Returns:
             Dict[str, Any] or None: execution result as string if applicable
         """
-        return self._hw_return_val_dict
+        return self._hw_return_val_dict if self._hw_return_val_dict else None
 
     def get_cmd_result_as_str(self) -> Optional[str]:
         """the execution result of this command is accessed with this method
@@ -487,7 +488,7 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         self._execution_successful_flag.clear()
         self._executed.clear()
         self._hw_return_val = None
-        self._hw_return_val_dict = None
+        self._hw_return_val_dict = {}
 
     def _carbon_copy(self):
         _cmd: GenericCommand = getattr(
@@ -525,10 +526,10 @@ class ConsecutiveCommands(list):
         super().__init__()
         self.description: Optional[str] = None
         self.short_name: Optional[str] = None
-        self.delay_seconds: Optional[int] = None
+        self.delay_seconds: Optional[float] = None
 
-    def get_delay_seconds(self) -> int:
-        def __get_delay(_cmd: Union[GenericCommand, List[GenericCommand]]) -> int:
+    def get_delay_seconds(self) -> float:
+        def __get_delay(_cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
             if isinstance(_cmd, GenericCommand):
                 return _cmd.delay_seconds
             elif isinstance(_cmd, list):
