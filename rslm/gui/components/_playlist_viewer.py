@@ -45,7 +45,7 @@ COMMAND_LIBS: Dict[str, ModuleType] = {
 }
 
 MACRO_SELECTOR_LABEL: str = "Custom Macro"
-DraggableTrack = TypeVar("DraggableTrack")
+DraggableTrack = TypeVar("DraggableTrack")  # type: ignore
 
 
 BORDER_COLOR = flt.colors.WHITE70
@@ -155,6 +155,9 @@ class _Configurator(flt.UserControl):
         await self._col.update_async()
         await self.update_async()
         return await e.page.update_async()
+
+    def _build_controls(self) -> List[CustomFletControl]:
+        raise NotImplementedError()
 
     def build(self):
         __input_controls: List[CustomFletControl] = self._build_controls()
@@ -276,16 +279,17 @@ class GenericCommandConfigurator(_Configurator):
 class MacroConfigurator(_Configurator):
     def __init__(
         self,
-        cmd: _macros._MacroBaseClass = None,
+        cmd: Optional[_macros._MacroBaseClass] = None,
     ) -> None:
         super().__init__()
         self.cmd: Optional[_macros._MacroBaseClass] = cmd
 
     async def is_valid(self) -> bool:
         # TODO: implement as soon as configurable Macros are ready
-        async with self.__async_lock:
+        async with self._async_lock:
             if self.cmd is not None:
                 return True
+        return False
 
     def _build_controls(self) -> List[CustomFletControl]:
         _return = []
@@ -312,6 +316,7 @@ class MacroConfigurator(_Configurator):
                 malformed_params.append(param)
         if not malformed_params:
             print(f"Configured Macro: {self.cmd}")
+            assert self.cmd and isinstance(self.cmd, _macros._MacroBaseClass)
             self.cmd.construct()
         return malformed_params
 
@@ -321,7 +326,7 @@ class CreateGenericCommandDialog(flt.UserControl):
         super().__init__()
         self.__async_lock = asyncio.Lock()
         self.uuid: uuid.UUID = uuid.uuid4()
-        self.output: Optional[GenericCommand] = None
+        self.output: Optional[Union[GenericCommand, ConsecutiveCommands]] = None
 
     async def __on_cmd_type_selection(self, e: flt.ControlEvent) -> None:
         assert e.control
@@ -385,27 +390,23 @@ class CreateGenericCommandDialog(flt.UserControl):
         ):  # regular command, not macros, were chosen
             async with self.__async_lock:
                 assert self.type_selector.value
-                cmd: GenericCommand = getattr(
+                _cmd: GenericCommand = getattr(
                     COMMAND_LIBS[self.type_selector.value],
                     e.control.value,
                 )()
-                self.output = cmd
-                self.cmd_configurator: Optional[
-                    _Configurator
-                ] = GenericCommandConfigurator(cmd=cmd)
+                self.output = _cmd
+                self.cmd_configurator = GenericCommandConfigurator(cmd=_cmd)
                 self.cmd_configurator_container.content = self.cmd_configurator
         elif self.type_selector.value == MACRO_SELECTOR_LABEL:
             # TODO: think of generic handler for this
             async with self.__async_lock:
                 assert self.type_selector.value
-                cmd: _macros._MacroBaseClass = getattr(
+                _macro: _macros._MacroBaseClass = getattr(
                     _macros,
                     e.control.value,
                 )()
-                self.output = cmd
-                self.cmd_configurator: Optional[_Configurator] = MacroConfigurator(
-                    cmd=cmd
-                )
+                self.output = _macro
+                self.cmd_configurator = MacroConfigurator(cmd=_macro)
                 self.cmd_configurator_container.content = self.cmd_configurator
         else:
             raise RuntimeError()
@@ -419,7 +420,7 @@ class CreateGenericCommandDialog(flt.UserControl):
 
     def build(self) -> flt.Column:
         self.cmd_configurator: Optional[
-            GenericCommandConfigurator
+            _Configurator
         ] = None  # TODO extend to be able to configure macros
 
         self.type_selector: flt.Dropdown = flt.Dropdown(
@@ -528,7 +529,7 @@ class CreateGenericCommandDialog(flt.UserControl):
 
         _options: List[flt.dropdown.Option] = []
         for lib in COMMAND_LIBS:
-            cmds: ConsecutiveCommands = []
+            cmds: ConsecutiveCommands = ConsecutiveCommands()
             lib_contents = dir(COMMAND_LIBS[lib])
             for _ in lib_contents:
                 if not _.startswith("_"):  # remove all non GenericCommand definitions
@@ -821,7 +822,7 @@ class Playlist(flt.UserControl):
 
     async def add_item(
         self,
-        item: Optional[GenericCommand] = None,
+        item: Optional[Union[GenericCommand, ConsecutiveCommands]] = None,
     ) -> None:
         assert self.page
         if item:
@@ -1059,7 +1060,9 @@ class Playlist(flt.UserControl):
         await self.track_column.update_async()
 
     def get_playlist(self) -> Union[ConsecutiveCommands, GenericCommand]:
-        return [x.data for x in self.tracks]
+        _playlist: ConsecutiveCommands = ConsecutiveCommands()
+        _playlist.extend([x.data for x in self.tracks])
+        return _playlist
 
 
 class Track(flt.UserControl):
@@ -1104,7 +1107,7 @@ class Track(flt.UserControl):
         if text:
             text_rows.append(text)
 
-        _t: int = (
+        _t: float = (
             self.data.delay_seconds
             if isinstance(self.data, GenericCommand)
             else self.data.get_delay_seconds()
@@ -1202,7 +1205,7 @@ class Track(flt.UserControl):
     async def update_async(self):
         self.idx_text.current.value = f"Track {self.playlist.tracks.index(self) + 1}:"
         await self.idx_text.current.update_async()
-        _t: int = (
+        _t: float = (
             self.data.delay_seconds
             if isinstance(self.data, GenericCommand)
             else self.data.get_delay_seconds()
@@ -1228,7 +1231,7 @@ class Track(flt.UserControl):
 
         if self.playlist.edit_mode:
             self.delay_input_ctrl = IntegerInput(
-                default_val=self.data.get_delay_seconds(),
+                default_val=int(round(self.data.get_delay_seconds())),
                 description="How many seconds to wait before executing this Macro?",
                 tooltip="Choose how long to wait in seconds before the Macro is executed. 0 means immediately execute.",
             )
@@ -1242,11 +1245,15 @@ class Track(flt.UserControl):
                 if len(self.cmd_editor.tracks) == 1:
                     __new_data = self.cmd_editor.tracks[0].data
                     self.data = __new_data  # type: ignore
-                else:
+                elif isinstance(self.data, list):
                     # __new_data = [_.data for _ in self.cmd_editor.tracks]
                     self.data.clear()
                     self.data.extend([_.data for _ in self.cmd_editor.tracks])
                     self.data.delay_seconds = self.delay_input_ctrl.value
+                else:
+                    raise RuntimeError(
+                        f"Unexpected data type: {type(self.data)}. Expected list or GenericCommand."
+                    )
                 await exit_view(e=e)
                 return await self.update_async()
 
@@ -1455,10 +1462,7 @@ class DraggableTrack(Track):
 
             tracks[src_index], tracks[trg_index] = tracks[trg_index], tracks[src_index]
 
-        # await src_track.update_async()
-        # await trg_track.update_async()
         await self.playlist.track_column.update_async()
-
         # return await self.playlist.update_async(update_all=True)
 
     async def __delete(self, e: flt.ControlEvent) -> None:
@@ -1550,7 +1554,6 @@ class DraggableTrack(Track):
             )
         )
 
-        # _e.page.on_route_change = __on_route_change
         top_view = _e.page.views[-1]
         await _e.page.go_async(route=top_view.route)
 

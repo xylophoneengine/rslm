@@ -25,79 +25,6 @@ class PlayerControls(_flt.UserControl):
         self.progressed_time: _flt.Ref = _flt.Ref[_flt.TextField]()
         self.progress_bar: _flt.Ref = _flt.Ref[_flt.ProgressBar]()
 
-    def build(self):
-        assert LED_BACKEND is not None
-
-        _r: float = LED_BACKEND.get_progressed_time()
-        _time_txt: _flt.Row = _flt.Row(
-            controls=[
-                _flt.Text(
-                    value=f"{_r if _r > 0 else '-'} s",
-                    ref=self.progressed_time,
-                    size=12,
-                ),
-                _flt.Text(" : ", size=12),
-                _flt.Text(
-                    f"{LED_BACKEND.get_cmd_delay()} s", ref=self.total_time, size=12
-                ),
-            ]
-        )
-
-        _progress: _flt.ProgressBar = _flt.ProgressBar(ref=self.progress_bar, value=0.0)
-
-        self.play_button = _flt.IconButton(
-            icon=_flt.icons.PLAY_ARROW, on_click=self.on_play_click, tooltip="Play"
-        )
-        self.pause_button = _flt.IconButton(
-            icon=_flt.icons.PAUSE, on_click=self.on_pause_click, tooltip="Pause"
-        )
-        self.stop_button = _flt.IconButton(
-            icon=_flt.icons.STOP, on_click=self.on_stop_click, tooltip="Stop"
-        )
-        self.next_button = _flt.IconButton(
-            icon=_flt.icons.SKIP_NEXT, on_click=self.on_next_click, tooltip="Next"
-        )
-        self.previous_button = _flt.IconButton(
-            icon=_flt.icons.SKIP_PREVIOUS,
-            on_click=self.on_previous_click,
-            tooltip="Previous",
-        )
-        self.repeat_button = _flt.IconButton(
-            icon=_flt.icons.REPEAT_SHARP,
-            on_click=self.on_repeat_click,
-            tooltip="Repeat Playlist",
-        )
-
-        _buttons = _flt.Row(
-            controls=[
-                self.previous_button,
-                self.play_button,
-                self.pause_button,
-                self.stop_button,
-                self.next_button,
-                self.repeat_button,
-                _time_txt,
-            ],
-            alignment=_flt.MainAxisAlignment.CENTER,
-            expand=False,
-        )
-
-        self.view = _flt.Container(
-            expand=True,
-            content=_flt.Column(
-                controls=[
-                    _progress,
-                    _buttons,
-                    # _time_txt,
-                ],
-                spacing=0,
-            ),
-        )
-
-        self.last_idx: int = -1
-
-        return self.view
-
     async def highlight_butons(self):
         assert LED_BACKEND
         for btn in [
@@ -129,38 +56,9 @@ class PlayerControls(_flt.UserControl):
         ]:
             await btn.update_async()
 
-    async def did_mount_async(self) -> None:
-        self.is_mounted.set()
-        await super().did_mount_async()
-
-        async def __load_tracks():
-            assert LED_BACKEND
-            for i in range(0, 10):
-                if not self.is_mounted.is_set():
-                    return
-                if self.page:
-                    # TODO: implement logging
-                    playlist = await LED_BACKEND.get_playlist(
-                        session_id=self.page.session_id
-                    )
-                    await self.playlist.add_cmds(playlist)
-                    await self.highlight_butons()
-                    await self.playlist.update_async()
-                    if playlist:
-                        await self.playlist.highlight_track(idx=0)
-                    await self.playlist.update_async()
-                    return
-                await _asyncio.sleep(delay=0.5)
-
-        _asyncio.create_task(__load_tracks())
-        _asyncio.create_task(self.__track_highlight_loop())
-        _asyncio.create_task(self.__progress_update_loop())
-
-    async def will_unmount_async(self) -> None:
-        self.is_mounted.clear()
-        return await super().will_unmount_async()
-
     async def __track_highlight_loop(self, update_delay: float = 1.5) -> None:
+        """periodically checks the state of the backend player and sets state accordingly.
+        is started as a coroutine by ``did_mount_async``"""
         assert LED_BACKEND
         while self.is_mounted.is_set():
             if not LED_BACKEND.is_playing() or not self.page:
@@ -169,6 +67,7 @@ class PlayerControls(_flt.UserControl):
             await self.__highlight_current_track(update_delay=update_delay)
 
     async def __highlight_current_track(self, update_delay: float = 1.5) -> None:
+        """highlights the current track."""
         assert LED_BACKEND
         idx: int = await LED_BACKEND.next_track_idx()
         await self.playlist.highlight_track(idx=idx)
@@ -256,7 +155,82 @@ class PlayerControls(_flt.UserControl):
             await LED_BACKEND.toggle_repeat(self.page.session_id)
             await self.highlight_butons()
 
+    def build(self):
+        """assembles the visual components"""
+        assert LED_BACKEND is not None
+
+        _r: float = LED_BACKEND.get_progressed_time()
+        _time_txt: _flt.Row = _flt.Row(
+            controls=[
+                _flt.Text(
+                    value=f"{_r if _r > 0 else '-'} s",
+                    ref=self.progressed_time,
+                    size=12,
+                ),
+                _flt.Text(" : ", size=12),
+                _flt.Text(
+                    f"{LED_BACKEND.get_cmd_delay()} s", ref=self.total_time, size=12
+                ),
+            ]
+        )
+
+        _progress: _flt.ProgressBar = _flt.ProgressBar(ref=self.progress_bar, value=0.0)
+
+        self.play_button = _flt.IconButton(
+            icon=_flt.icons.PLAY_ARROW, on_click=self.on_play_click, tooltip="Play"
+        )
+        self.pause_button = _flt.IconButton(
+            icon=_flt.icons.PAUSE, on_click=self.on_pause_click, tooltip="Pause"
+        )
+        self.stop_button = _flt.IconButton(
+            icon=_flt.icons.STOP, on_click=self.on_stop_click, tooltip="Stop"
+        )
+        self.next_button = _flt.IconButton(
+            icon=_flt.icons.SKIP_NEXT, on_click=self.on_next_click, tooltip="Next"
+        )
+        self.previous_button = _flt.IconButton(
+            icon=_flt.icons.SKIP_PREVIOUS,
+            on_click=self.on_previous_click,
+            tooltip="Previous",
+        )
+        self.repeat_button = _flt.IconButton(
+            icon=_flt.icons.REPEAT_SHARP,
+            on_click=self.on_repeat_click,
+            tooltip="Repeat Playlist",
+        )
+
+        _buttons = _flt.Row(
+            controls=[
+                self.previous_button,
+                self.play_button,
+                self.pause_button,
+                self.stop_button,
+                self.next_button,
+                self.repeat_button,
+                _time_txt,
+            ],
+            alignment=_flt.MainAxisAlignment.CENTER,
+            expand=False,
+        )
+
+        self.view = _flt.Container(
+            expand=True,
+            content=_flt.Column(
+                controls=[
+                    _progress,
+                    _buttons,
+                    # _time_txt,
+                ],
+                spacing=0,
+            ),
+        )
+
+        self.last_idx: int = -1
+
+        return self.view
+
     async def rebuild(self):
+        """rebuild the visual components if playlist is changed."""
         if LED_BACKEND:
             assert self.page
             await self.playlist.reset()
@@ -266,3 +240,36 @@ class PlayerControls(_flt.UserControl):
             await self.playlist.update_async()
             await self.playlist.highlight_track(idx=await LED_BACKEND.next_track_idx())
             await self.playlist.update_async()
+
+    async def did_mount_async(self) -> None:
+        """executed by flet framework after visual components are loaded and
+        configures the player using async tasks"""
+        self.is_mounted.set()
+        await super().did_mount_async()
+
+        async def __load_tracks():
+            assert LED_BACKEND
+            for i in range(0, 10):
+                if not self.is_mounted.is_set():
+                    return
+                if self.page:
+                    # TODO: implement logging
+                    playlist = await LED_BACKEND.get_playlist(
+                        session_id=self.page.session_id
+                    )
+                    await self.playlist.add_cmds(playlist)
+                    await self.highlight_butons()
+                    await self.playlist.update_async()
+                    if playlist:
+                        await self.playlist.highlight_track(idx=0)
+                    await self.playlist.update_async()
+                    return
+                await _asyncio.sleep(delay=0.5)
+
+        _asyncio.create_task(__load_tracks())
+        _asyncio.create_task(self.__track_highlight_loop())
+        _asyncio.create_task(self.__progress_update_loop())
+
+    async def will_unmount_async(self) -> None:
+        self.is_mounted.clear()
+        return await super().will_unmount_async()

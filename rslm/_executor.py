@@ -5,8 +5,8 @@ from time import perf_counter, sleep
 from typing import Callable, List, Optional, Sequence, Union
 
 import tomllib_python311
-from rslm.__sigint_handling import SIGINT_RECEIVED
 from rslm._hw_interface import BaseHardwareSimulatorClass, HWInterface, execute_command
+from rslm._sigint_handling import SIGINT_RECEIVED
 from rslm.led_command_lib import (
     ConsecutiveCommands,
     GenericCommand,
@@ -103,6 +103,9 @@ class CmdExecutor:
         # Raises:
             * forwards all raised exceptions to caller.
         """
+        if cmd.timed_out.is_set():
+            # TODO implement timeout behaviour
+            return
         if LOGGER_INFO_ENABLED:
             LOGGER.info("Now processing command %s: '%s'", cmd.uuid, str(cmd))
         try:
@@ -116,8 +119,6 @@ class CmdExecutor:
         """this method implements the command execution loop which is run in a seperate thread"""
 
         def __execute_single_command(_cmd: GenericCommand):
-            if _cmd.timed_out.is_set():  # TODO implement timeout behaviour
-                return
             if SIGINT_RECEIVED.is_set():
                 LOGGER.critical("Received SIGINT. Now terminating.")
                 return
@@ -143,10 +144,9 @@ class CmdExecutor:
                     )
 
         while self.__running:
-            # if not self.input_queue.empty():
             try:
                 cmd: Union[GenericCommand, List[GenericCommand]] = self.input_queue.get(
-                    block=True, timeout=1
+                    block=True, timeout=0.1
                 )
                 # TODO implement proper timeout behaviour
                 if isinstance(cmd, GenericCommand):
@@ -154,9 +154,17 @@ class CmdExecutor:
                 elif isinstance(cmd, list):
                     __execute_multiple_commands(cmd)
                 else:
-                    raise TypeError(
-                        "Only GenericCommands and List[GenericCommand] are supported."
+                    LOGGER.critical(
+                        "Only GenericCommands and List[GenericCommand] are supported. Instead %s was received.",
+                        type(cmd),
                     )
+                    continue
+                if SIGINT_RECEIVED.is_set():
+                    LOGGER.error("Encountered KeyboardInterrupt. Now shutting down.")
+                    self.__running = False
+                    self.__processing_done.set()
+                    self.stop_processing_thread()
+                    return
             except Empty:
                 pass
             except KeyboardInterrupt as _k:
@@ -249,22 +257,8 @@ def execute_command_w_logging(
     """
 
     def __single(cmd: GenericCommand):
-        # if cmd.needs_gamemode:
-        #     _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
-        #         enter_gamemode=True
-        #     )
-        #     with _change_mode_cmd.lock:
-        #         processor.input_queue.put(_change_mode_cmd)
-        #         timeout_occured = not cmd.lock.wait(timeout=5)
-
-        #     if timeout_occured:
-        #         LOGGER.critical("Unable to aquire gamemode due to timeouts")
-        #         raise RuntimeError("Unable to aquire gamemode")
-
-        #     if cmd.execution_successful():
-        #         LOGGER.critical("Unable to aquire gamemode due to hardware error")
-        #         raise RuntimeError("Unable to aquire gamemode due to hardware error")
-
+        if SIGINT_RECEIVED.is_set():
+            return
         with cmd.lock:
             processor.input_queue.put(cmd)
             timeout_occured: bool = not cmd.lock.wait(timeout=5)
@@ -290,23 +284,6 @@ def execute_command_w_logging(
                 str(cmd),
             )
             cmd.timed_out.set()
-
-        # if cmd.needs_gamemode:
-        #     _change_mode_cmd: GenericCommand = CommandBuilder.game_mode(
-        #         enter_gamemode=False
-        #     )
-        #     with _change_mode_cmd.lock:
-        #         processor.input_queue.put(_change_mode_cmd)
-        #         timeout_occured = not cmd.lock.wait(timeout=5)
-
-        #     if timeout_occured:
-        #         LOGGER.critical("Unable to disable gamemode due to timeouts")
-        #         raise RuntimeError("Unable to disable gamemode")
-
-        #     if cmd.execution_successful():
-        #         LOGGER.critical("Unable to disable gamemode due to hardware error")
-        #         raise RuntimeError("Unable to disable gamemode due to hardware error")
-
         return
 
     def __multiple(_cmds: Union[GenericCommand, List[GenericCommand]]):
@@ -325,11 +302,8 @@ def execute_command_w_logging(
                 )
 
     try:
-        # processor.input_queue.put(cmd)
         __multiple(cmd)
     except KeyboardInterrupt as _k:
-        if LOGGER_INFO_ENABLED:
-            LOGGER.info("Encountered KeyboardInterrupt during shutdown.")
         raise _k
     except Exception as e:
         LOGGER.exception("Encountered unexpected Exception.")

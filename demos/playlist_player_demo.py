@@ -23,7 +23,7 @@ except ImportError as ie:
     print("import error")
     raise ie
 
-SIMULATE_ONLY: bool = True
+SIMULATE_ONLY: bool = False
 SIMCLASS_A: Type[GenericCommand] = FakeCommand
 SIMCLASS_A_params: Iterable = [12]
 TOTAL_CMDS: int = 10

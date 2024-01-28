@@ -151,11 +151,11 @@ class LedPwm(_BaseLedCommand):
         self._hw_return_val_dict["msg"] = _msg
         _msg = _msg.replace(" ", "")
 
-        if "notok" == _msg:
+        if "notok" in _msg:
             self._execution_successful_flag.clear()
             return
 
-        if "ok" == _msg:
+        if "ok" in _msg:
             self._execution_successful_flag.set()
             return
 
@@ -181,15 +181,17 @@ class AdvancedLedPwm(_BaseLedCommand):
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
         super()._parse_cmd_result(_msg)
         self._hw_return_val_dict["msg"] = _msg
-        if _msg == "ok":
+
+        if "wrongchannel" in _msg:
+            self._execution_successful_flag.clear()
+            return
+        if "invalidbusoraddress" in _msg:
+            self._execution_successful_flag.clear()
+            return
+        if "ok" in _msg:
             self._execution_successful_flag.set()
-        elif _msg == "wrongchannel":
-            self._execution_successful_flag.clear()
-        elif _msg == "invalidbusoraddress":
-            self._execution_successful_flag.clear()
-        else:
-            raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
-        self._execution_successful_flag.set()
+            return
+        raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
 
 
 class LedFreq(_BaseLedCommand):
@@ -208,11 +210,11 @@ class LedFreq(_BaseLedCommand):
         _msg: str = msg.replace("\n", "").replace("\r", "")
         super()._parse_cmd_result(_msg)
         _msg = _msg.replace(" ", "")
-        if "notok" == _msg:
+        if "notok" in _msg:
             self._execution_successful_flag.clear()
             return
 
-        if "ok" == _msg:
+        if "ok" in _msg:
             self._execution_successful_flag.set()
             return
 
@@ -238,11 +240,11 @@ class AdvancedLedFreq(_BaseLedCommand):
         _msg: str = msg.replace("\n", "").replace("\r", "")
         super()._parse_cmd_result(_msg)
         _msg = _msg.replace(" ", "")
-        if "notok" == _msg:
+        if "notok" in _msg:
             self._execution_successful_flag.clear()
             return
 
-        if "ok" == _msg:
+        if "ok" in _msg:
             self._execution_successful_flag.set()
             return
 
@@ -270,10 +272,10 @@ class LedCurrent(_BaseLedCommand):
         assert msg
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
         super()._parse_cmd_result(msg)
-        if _msg == "ok":
-            self._execution_successful_flag.set()
-        elif _msg == "notok":
+        if "notok" in _msg:
             self._execution_successful_flag.clear()
+        elif "ok" in _msg:
+            self._execution_successful_flag.set()
         else:
             raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
         self._execution_successful_flag.set()
@@ -303,15 +305,23 @@ class AdvancedLedCurrent(_BaseLedCommand):
         assert msg
         _msg: str = msg.replace("\n", "").replace("\n", "").replace(" ", "")
         super()._parse_cmd_result(msg)
-        if _msg == "ok":
+        if "invalidbusoraddress" in _msg:
+            self._execution_successful_flag.clear()
+            return
+
+        if "wrongchannel" in _msg:
+            self._execution_successful_flag.clear()
+            return
+
+        if "notok" in _msg:
+            self._execution_successful_flag.clear()
+            return
+
+        if "ok" in _msg:
             self._execution_successful_flag.set()
-        elif _msg == "wrongchannel":
-            self._execution_successful_flag.clear()
-        elif _msg == "invalidbusoraddress":
-            self._execution_successful_flag.clear()
-        else:
-            raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
-        self._execution_successful_flag.set()
+            return
+
+        raise AssertionError(f"Unexpected Hardware Response: '{msg}'.")
 
 
 class LedDriverPwm(_BaseLedCommand):

@@ -4,6 +4,7 @@ import flet as _flt
 
 import rslm.gui._resize_handler as __GlobalResizeHandler
 from rslm.gui.backend import LED_BACKEND
+from rslm.gui.components._health_monitor import HealthMonitor
 from rslm.gui.components._player import PlayerControls
 from rslm.gui.components._playlist_viewer import Playlist
 
@@ -13,7 +14,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
     playlist = Playlist(
         group=str(_uuid.uuid4()), edit_mode=False, title="Currently Playing"
     )
-    playlist_controller = PlayerControls(playlist=playlist)
+    playlist_controller: PlayerControls = PlayerControls(playlist=playlist)
+    health_monitor: HealthMonitor = HealthMonitor()
 
     button_container = _flt.Container(
         content=playlist_controller,
@@ -41,8 +43,7 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
         width=page.width * 0.49,
         expand=True,
         controls=[
-            _flt.Markdown(value="## RSLM - Health Monitor"),
-            _flt.Text("To be integrated..."),
+            health_monitor,
         ],
         alignment=_flt.MainAxisAlignment.START,
         horizontal_alignment=_flt.CrossAxisAlignment.START,

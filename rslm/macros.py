@@ -65,13 +65,14 @@ class InitTec(_MacroBaseClass):
         exit_gmode: _common.GameMode = _common.GameMode()
         exit_gmode.enter_gamemode = False
 
-        self.extend(
-            [
-                enter_gmode,
-                _tec.TecStart(),
-                exit_gmode,
-            ]
-        )
+        self.append(enter_gmode)
+
+        for board_id in range(min(board_bounds), max(board_bounds) + 1):
+            _cmd: _tec.TecStart = _tec.TecStart()
+            _cmd.board = board_id
+            self.append(_cmd)
+
+        self.append(exit_gmode)
 
 
 class InitLeds(_MacroBaseClass):

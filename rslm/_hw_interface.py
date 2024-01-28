@@ -78,6 +78,12 @@ class HWInterface(BaseHardwareSimulatorClass):
         # close port. port is re-opened when used
         # self.port.close()
 
+    def discard_in_waiting_bytes(self):
+        while self.port.in_waiting > 0:
+            print(self.port.in_waiting)
+            print(self.port.read(self.port.in_waiting))
+            _sleep(0.2)
+
     def execute(
         self,
         cmd_str: _tp.Union[str, _tp.List[str]],
@@ -103,7 +109,7 @@ class HWInterface(BaseHardwareSimulatorClass):
                 assert _l == len(
                     chunk
                 ), f"Message was {_actual_l} bytes long, but {_l} were written."
-                cmd_echo += self.port.read(_actual_l).decode(self.encoding)
+                cmd_echo += self.port.read(_l).decode(self.encoding)
             if cmd != cmd_echo:
                 _LOGGER.critical(
                     """
@@ -144,12 +150,7 @@ class HWInterface(BaseHardwareSimulatorClass):
                 # force buffer clear
                 self.port.write(bytes(self.LF, self.encoding))
                 self.port.write(bytes(self.LF, self.encoding))
-                self.port.read_all()
-                _sleep(0.5)
-                self.port.reset_input_buffer()
-                self.port.reset_output_buffer()
-                _sleep(0.5)
-                # raise _serial.SerialTimeoutException('Write timeout')  # for test purposes
+                self.discard_in_waiting_bytes()
 
             assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
             if isinstance(cmd_str, str):

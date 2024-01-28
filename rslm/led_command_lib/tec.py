@@ -126,8 +126,9 @@ class TecTemp(_BaseTecCommand):
 
 class TecStart(_BaseTecCommand):
     def __init__(self):
-        super().__init__("tec start", [], True)
+        super().__init__("tec start", ["board"], True)
         self.advanced_usage = True
+        self.board: _tp.Optional[int] = None
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg
@@ -143,8 +144,9 @@ class TecStart(_BaseTecCommand):
 
 class TecStop(_BaseTecCommand):
     def __init__(self):
-        super().__init__("tec stop", [], True)
+        super().__init__("tec stop", ["board"], True)
         self.advanced_usage = True
+        self.board: _tp.Optional[int] = None
 
     def _parse_cmd_result(self, msg: str) -> None:
         assert msg

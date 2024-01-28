@@ -5,6 +5,7 @@ from queue import Queue
 
 from rslm._executor import CmdExecutor, CommandPlayer, execute_cmd
 from rslm._hw_interface import GenericHardwareSimulator, hw_response_simulator
+from rslm._sigint_handling import SIGINT_RECEIVED
 from rslm.led_command_lib import ConsecutiveCommands, GenericCommand
 from rslm.led_command_lib.tec import TecStatus
 from rslm.macros import InitLeds
@@ -12,7 +13,7 @@ from rslm.macros import InitLeds
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
-MONITORING_CMD: GenericCommand.__class__ = TecStatus
+TEC_STATUS_CMD: TecStatus.__class__ = TecStatus
 
 
 class LedBackend:
@@ -36,14 +37,37 @@ class LedBackend:
 
         self.__monitor_result: _tp.Optional[GenericCommand] = None
 
+        self.error_state: _asyncio.Event = _asyncio.Event()
+
+        _asyncio.get_event_loop().create_task(self._monitoring_loop())
+
     def get_monitoring_result(self) -> _tp.Optional[_tp.Dict[str, _tp.Any]]:
         if not self.__monitor_result:
             return {}
         return self.__monitor_result.get_cmd_result_as_dict()
 
-    async def _monitoring_loop(self, cmd_executor: CmdExecutor) -> None:
+    def __execute_monitoring_cmd(self) -> None:
+        result_obj: GenericCommand = execute_cmd(
+            executor=self.cmd_executor, cmd=TEC_STATUS_CMD()
+        )  # type: ignore
+        if not result_obj.timed_out.is_set():
+            self.__monitor_result = result_obj
+            return
+
+        self.error_state.set()
+        if self.cmd_player.is_playing():
+            self.cmd_player.pause()
+
+    async def _monitoring_loop(self) -> None:
+        await _asyncio.sleep(1.5)
         while True:
             await _asyncio.sleep(1.5)
+            self.__execute_monitoring_cmd()
+            if self.error_state.is_set():
+                LOGGER.critical("BACKEND HAS ENTERED ERROR STATE.")
+                return
+            if SIGINT_RECEIVED.is_set():
+                return
 
     async def aquire(self, session_id: str) -> bool:
         if session_id == self.session_id:
@@ -74,6 +98,8 @@ class LedBackend:
         self.async_lock.release()
 
     async def play(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if not self.session_id == session_id:
             return
         if self.cmd_player.is_paused():
@@ -82,10 +108,14 @@ class LedBackend:
         self.cmd_player.play()
 
     async def pause(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if self.session_id == session_id:
             self.cmd_player.pause()
 
     async def stop(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if not self.session_id == session_id:
             return
         self.cmd_player.stop()
@@ -93,20 +123,28 @@ class LedBackend:
         self.cmd_executor.input_queue = Queue()
 
     async def next(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if self.session_id == session_id:
             self.cmd_player.next()
 
     async def toggle_repeat(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if self.session_id == session_id:
             self.cmd_player.toggle_repeat()
 
     async def previous(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         if self.session_id == session_id:
             self.cmd_player.previous()
 
     async def get_playlist(
         self, session_id: str
     ) -> _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]]:
+        if self.error_state.is_set():
+            return []
         if session_id == self.session_id:
             return self.cmd_player.get_playlist()
         return []
@@ -116,15 +154,21 @@ class LedBackend:
         session_id: str,
         playlist: _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]],
     ) -> bool:
+        if self.error_state.is_set():
+            return False
         if session_id != self.session_id:
             return False
         self.cmd_player.set_playlist(playlist)
         return True
 
     async def reset(self, session_id: str) -> None:
+        if self.error_state.is_set():
+            return
         await self.stop(session_id=session_id)
 
     async def execute_cmd(self, session_id: str, cmd: GenericCommand) -> bool:
+        if self.error_state.is_set():
+            return False
         if self.session_id != session_id:
             return False
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
@@ -134,31 +178,52 @@ class LedBackend:
         """
         Regular users please do not use this!! It is used internally on startup
         """
+        if self.error_state.is_set():
+            return
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
 
     def _set_playlist(
         self,
         playlist: _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]],
     ) -> None:
+        if self.error_state.is_set():
+            return
         self.cmd_player.set_playlist(playlist)
 
     async def next_track_idx(self) -> int:
+        if self.error_state.is_set():
+            return -1
         return self.cmd_player.next_command_idx()
 
     def is_playing(self) -> bool:
+        if self.error_state.is_set():
+            return False
         return self.cmd_player.is_playing()
 
     def is_paused(self) -> bool:
+        if self.error_state.is_set():
+            return True
         return self.cmd_player.is_paused()
 
     def is_repeating(self) -> bool:
         return self.cmd_player.is_repeating()
 
     def get_progressed_time(self) -> float:
+        if self.error_state.is_set():
+            return -1.0
         return self.cmd_player.get_progressed_time()
 
     def get_cmd_delay(self) -> float:
+        if self.error_state.is_set():
+            return -1.0
         return self.cmd_player.get_current_track_duration()
 
     def is_simulating(self) -> bool:
         return self.__simulation_mode
+
+    async def attempt_reconnect(self) -> bool:
+        if not self.error_state.is_set():
+            return True
+        self.error_state.clear()
+        self.__execute_monitoring_cmd()
+        return self.error_state.is_set()
