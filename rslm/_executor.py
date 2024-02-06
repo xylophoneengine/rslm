@@ -94,7 +94,9 @@ class CmdExecutor:
         self.__is_deamon: bool = daemon_mode
         """boolean flag indicating if threads shall be started in daemon mode"""
 
-    def __process_generic_command(self, cmd: GenericCommand) -> None:
+    def __execute_commands(
+        self, cmds: Union[List[GenericCommand], GenericCommand]
+    ) -> None:
         """command handling the execution of a single ```GenericCommand```.
         # Parameters:
         cmd:
@@ -103,56 +105,44 @@ class CmdExecutor:
         # Raises:
             * forwards all raised exceptions to caller.
         """
-        if cmd.timed_out.is_set():
-            # TODO implement timeout behaviour
+        if SIGINT_RECEIVED.is_set():
+            LOGGER.critical("Received SIGINT. Now terminating.")
             return
-        if LOGGER_INFO_ENABLED:
-            LOGGER.info("Now processing command %s: '%s'", cmd.uuid, str(cmd))
-        try:
-            self.__hw_response_callable(self.hw, cmd)
-        except KeyboardInterrupt as _k:
-            raise _k
-        except Exception as e:
-            raise e
+        if isinstance(cmds, GenericCommand):
+            if cmds.timed_out.is_set():
+                # TODO implement timeout behaviour
+                return
+            if LOGGER_INFO_ENABLED:
+                LOGGER.debug("Now processing command %s: '%s'", cmds.uuid, str(cmds))
+            try:
+                self.__hw_response_callable(self.hw, cmds)
+            except KeyboardInterrupt as _k:
+                raise _k
+            except Exception as e:
+                raise e
+            with cmds.lock:
+                cmds.lock.notify()
+        elif isinstance(cmds, list):
+            for _cmd in cmds:
+                if isinstance(_cmd, GenericCommand):
+                    return self.__execute_commands(_cmd)
+                elif isinstance(_cmd, list):
+                    self.__execute_commands(_cmd)
+        else:
+            raise TypeError(
+                "Only GenericCommand and List[GenericCommand] are supported. Received %s instead.",
+                type(cmds),
+            )
 
     def __generic_command_processing_loop(self) -> None:
         """this method implements the command execution loop which is run in a seperate thread"""
-
-        def __execute_single_command(_cmd: GenericCommand):
-            if SIGINT_RECEIVED.is_set():
-                LOGGER.critical("Received SIGINT. Now terminating.")
-                return
-            try:
-                self.__process_generic_command(_cmd)
-                with _cmd.lock:
-                    _cmd.lock.notify()
-            except KeyboardInterrupt as _k:
-                raise _k
-
-        def __execute_multiple_commands(_cmds: List[GenericCommand]):
-            for _cmd in _cmds:
-                if SIGINT_RECEIVED.is_set():
-                    LOGGER.critical("Received SIGINT. Now terminating.")
-                    return
-                if isinstance(_cmd, GenericCommand):
-                    __execute_single_command(_cmd)
-                elif isinstance(_cmd, list):
-                    __execute_multiple_commands(_cmd)
-                else:
-                    raise TypeError(
-                        "Only GenericCommands and List[GenericCommand] are supported."
-                    )
-
         while self.__running:
             try:
                 cmd: Union[GenericCommand, List[GenericCommand]] = self.input_queue.get(
                     block=True, timeout=0.1
                 )
-                # TODO implement proper timeout behaviour
-                if isinstance(cmd, GenericCommand):
-                    __execute_single_command(cmd)
-                elif isinstance(cmd, list):
-                    __execute_multiple_commands(cmd)
+                if isinstance(cmd, GenericCommand) or isinstance(cmd, list):
+                    self.__execute_commands(cmd)
                 else:
                     LOGGER.critical(
                         "Only GenericCommands and List[GenericCommand] are supported. Instead %s was received.",
@@ -173,6 +163,13 @@ class CmdExecutor:
                 self.__processing_done.set()
                 self.stop_processing_thread()
                 raise _k
+            except AssertionError:
+                LOGGER.critical(
+                    "Encountered too many AssertionErrors. Now shutting down."
+                )
+                self.__running = False
+                self.__processing_done.set()
+                self.stop_processing_thread()
             except Exception as _e:
                 LOGGER.exception("Encountered unexpected Exception. Now shutting down.")
                 self.__running = False
@@ -241,7 +238,7 @@ class CmdExecutor:
 
 
 def execute_command_w_logging(
-    processor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
+    processor: CmdExecutor, _cmds: Union[GenericCommand, List[GenericCommand]]
 ) -> None:
     """helper method which simplifies the execution
     of ```GenericCommand```s using a ```CommandExecutor```.
@@ -256,12 +253,30 @@ def execute_command_w_logging(
         all raised Exceptions are forwarded to the caller.
     """
 
-    def __single(cmd: GenericCommand):
+    def __execute(_cmds: Union[GenericCommand, List[GenericCommand]]):
         if SIGINT_RECEIVED.is_set():
             return
-        with cmd.lock:
-            processor.input_queue.put(cmd)
-            timeout_occured: bool = not cmd.lock.wait(timeout=5)
+
+        if isinstance(_cmds, list):
+            for _ in _cmds:
+                __execute(_)
+            return
+
+        if not isinstance(_cmds, GenericCommand):
+            raise TypeError(
+                "Only GenericCommands and List[GenericCommand] are supported. Got: %s",
+                type(_cmds),
+            )
+
+        if not processor.is_running():
+            raise RuntimeError("CommandExecutor is not running.")
+
+        with _cmds.lock:
+            processor.input_queue.put(_cmds)
+            timeout_occured: bool = not _cmds.lock.wait(
+                timeout=int(1.7 * processor.hw.read_timeout)
+            )
+
         if not timeout_occured:
             if LOGGER_INFO_ENABLED:
                 LOGGER.debug(
@@ -270,9 +285,9 @@ def execute_command_w_logging(
     ID: %s
     Command: '%s'
     Result: '%s'""",
-                    cmd.uuid,
-                    str(cmd),
-                    cmd.get_cmd_result_as_str(),
+                    _cmds.uuid,
+                    str(_cmds),
+                    _cmds.get_cmd_result_as_str(),
                 )
         else:
             LOGGER.error(
@@ -280,29 +295,14 @@ def execute_command_w_logging(
     Command execution timed out.
     ID: %s
     Command: '%s'""",
-                cmd.uuid,
-                str(cmd),
+                _cmds.uuid,
+                str(_cmds),
             )
-            cmd.timed_out.set()
+            _cmds.timed_out.set()
         return
 
-    def __multiple(_cmds: Union[GenericCommand, List[GenericCommand]]):
-        if isinstance(_cmds, GenericCommand):
-            __single(_cmds)
-            return
-        assert isinstance(_cmds, list), f"Expectedt list. Got '{type(_cmds)}'."
-        for _cmd in _cmds:
-            if isinstance(_cmd, GenericCommand):
-                __single(_cmd)
-            elif isinstance(_cmd, list):
-                __multiple(_cmd)
-            else:
-                raise TypeError(
-                    "Only GenericCommands and List[GenericCommand] are supported."
-                )
-
     try:
-        __multiple(cmd)
+        __execute(_cmds)
     except KeyboardInterrupt as _k:
         raise _k
     except Exception as e:
@@ -313,32 +313,7 @@ def execute_command_w_logging(
 def execute_cmd(
     executor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
 ) -> Union[GenericCommand, List[GenericCommand]]:
-    def __single(_cmd: GenericCommand):
-        _cmd.is_valid()
-
-    def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]):
-        if isinstance(_cmd, GenericCommand):
-            __single(_cmd)
-        elif isinstance(_cmd, list):
-            for _c in _cmd:
-                __multiple(_c)
-        else:
-            raise TypeError(
-                "Only GenericCommands and List[GenericCommand] are supported."
-            )
-
-    try:
-        __multiple(cmd)
-    except (AssertionError, AttributeError) as e:
-        LOGGER.exception("LedConfig command not configured correctly")
-        LOGGER.critical(e)
-        raise e
-    except Exception as e:
-        LOGGER.exception("Encountered unexpected exception.")
-        raise e
-    else:
-        execute_command_w_logging(processor=executor, cmd=cmd)
-        return cmd
+    execute_command_w_logging(processor=executor, _cmds=cmd)
 
 
 class CommandPlayer:
@@ -430,7 +405,11 @@ class CommandPlayer:
             cmd_copy = cmd_carbon_copy(
                 _cmd
             )  # reset object if it was already previously executed
-            execute_command_w_logging(processor=_player, cmd=cmd_copy)  # type: ignore
+            try:
+                execute_command_w_logging(processor=_player, _cmds=cmd_copy)  # type: ignore
+            except RuntimeError as e:
+                LOGGER.exception(e)
+                self.pause()
             self.prev_results = cmd_copy  # type: ignore
             return __check_if_execution_failed(_cmd=cmd_copy)  # type: ignore
 
@@ -460,9 +439,11 @@ class CommandPlayer:
             self.stop()
             return
         self.timer = threading.Timer(
-            interval=delay_override
-            if delay_override
-            else CommandPlayer.__get_delay_of_cmd(self.next_track),
+            interval=(
+                delay_override
+                if delay_override
+                else CommandPlayer.__get_delay_of_cmd(self.next_track)
+            ),
             function=self.__execute_cmd,
         )
         self.__timer_start_time = perf_counter()

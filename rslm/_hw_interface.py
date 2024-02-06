@@ -15,16 +15,20 @@ _LOGGER_INFO_ENABLED: bool = _LOGGER.isEnabledFor(_logging.INFO)
 
 
 class BaseHardwareSimulatorClass(_abc.ABC):
+    def __init__(self):
+        self.read_timeout: int = 5
+        self.write_timeout: int = 5
+
     @_abc.abstractmethod
     def close_port(self):
-        ...
+        pass
 
     @_abc.abstractmethod
     def execute(
         self,
         cmd_str: _tp.Union[str, _tp.List[str]],
     ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
-        ...
+        pass
 
 
 class GenericHardwareSimulator(BaseHardwareSimulatorClass):
@@ -47,10 +51,14 @@ class HWInterface(BaseHardwareSimulatorClass):
 
     def __init__(
         self,
-        config_dict: _tp.Dict[str, _tp.Any]
+        config_dict: _tp.Dict[str, _tp.Any],
         # a dictionary containing the configuration
         # just pass the HARDWARE_CONFIG_SECTION section from the toml config file as a dict
     ) -> None:
+        super().__init__()
+        self.read_timeout: int = config_dict["read_timeout"]
+        self.write_timeout: int = config_dict["write_timeout"]
+
         # the serial port as a string. in linux '/dev/tty*' and in windows 'COM*'
         self.port_url: str = config_dict["port"]
         # the _serial.Serial instance
@@ -60,8 +68,8 @@ class HWInterface(BaseHardwareSimulatorClass):
             bytesize=config_dict["bytesize"],
             parity=config_dict["parity"],
             stopbits=config_dict["stopbits"],
-            timeout=config_dict["read_timeout"],
-            write_timeout=config_dict["write_timeout"],
+            timeout=self.read_timeout,
+            write_timeout=self.write_timeout,
         )  # port is opened by object creation
         # message encoding. most of the times its 'utf-8'
         self.encoding: str = config_dict["encoding"]
@@ -79,10 +87,13 @@ class HWInterface(BaseHardwareSimulatorClass):
         # self.port.close()
 
     def discard_in_waiting_bytes(self):
+        self.port.reset_input_buffer()
+        self.port.reset_output_buffer()
         while self.port.in_waiting > 0:
-            print(self.port.in_waiting)
-            print(self.port.read(self.port.in_waiting))
-            _sleep(0.2)
+            self.port.read(self.port.in_waiting)
+            _sleep(0.1)
+        self.port.reset_input_buffer()
+        self.port.reset_output_buffer()
 
     def execute(
         self,
@@ -95,6 +106,8 @@ class HWInterface(BaseHardwareSimulatorClass):
         """
 
         def __execute_single_str(cmd: str) -> _tp.Optional[str]:
+            self.discard_in_waiting_bytes()
+            self.discard_in_waiting_bytes()
             chunked_cmd: _tp.List[bytes] = [
                 bytes(cmd[_i : _i + 8], self.encoding)
                 for _i in range(0, len(cmd), self.max_serial_buffer_size)
@@ -109,7 +122,13 @@ class HWInterface(BaseHardwareSimulatorClass):
                 assert _l == len(
                     chunk
                 ), f"Message was {_actual_l} bytes long, but {_l} were written."
-                cmd_echo += self.port.read(_l).decode(self.encoding)
+                try:
+                    cmd_echo += self.port.read(_l).decode(self.encoding)
+                except UnicodeDecodeError:
+                    _LOGGER.critical("Failed to decode message.")
+                    self.discard_in_waiting_bytes()
+                    self.close_port()
+                    return None
             if cmd != cmd_echo:
                 _LOGGER.critical(
                     """
@@ -121,12 +140,10 @@ class HWInterface(BaseHardwareSimulatorClass):
                     cmd,
                     cmd_echo,
                 )
-                self.close_port()  # close port to initiate pipe flush as smth must have went wrong
+                self.discard_in_waiting_bytes()
+                self.close_port()
                 return None
-                # return None
-            # assert (
-            #     cmd == cmd_echo
-            # ), "Sent message and message confirmation are not identical."
+
             self.port.write(bytes(self.LF, self.encoding))  # execute command
             self.port.read(self.LF_len)
             answer: str = self.port.read_until(
@@ -147,9 +164,9 @@ class HWInterface(BaseHardwareSimulatorClass):
                     "Serial port was closed. Re-opening and flushing buffers. Est. dur.: 1s."
                 )
                 self.port.open()
-                # force buffer clear
                 self.port.write(bytes(self.LF, self.encoding))
                 self.port.write(bytes(self.LF, self.encoding))
+                self.discard_in_waiting_bytes()
                 self.discard_in_waiting_bytes()
 
             assert isinstance(cmd_str, str) or isinstance(cmd_str, list)
@@ -157,9 +174,9 @@ class HWInterface(BaseHardwareSimulatorClass):
                 return __execute_single_str(cmd_str)
             if isinstance(cmd_str, list):
                 for _ in cmd_str:
-                    isinstance(_, str)
+                    assert isinstance(_, str)
                 return __execute_list_of_str(cmd_str)
-            raise AssertionError("Expected str or _tp.List[str]")
+            raise TypeError("Expected str or List[str], got: %s" % type(cmd_str))
 
         except _serial.SerialTimeoutException as ser_timeout:
             _LOGGER.critical("Serial Timeout. Consider re-connecting serial device.")
@@ -218,9 +235,9 @@ def execute_command(
     ) -> bool:
         for retry_num in range(_retries):
             try:
-                result: _tp.Optional[
-                    _tp.Union[str, _tp.List[_tp.Optional[str]]]
-                ] = _hw.execute(_cmd.get_executable_string())
+                result: _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]] = (
+                    _hw.execute(_cmd.get_executable_string())
+                )
                 _cmd.set_cmd_as_executed()
                 if result and isinstance(result, str):
                     _cmd.set_cmd_result(result)
@@ -230,10 +247,13 @@ def execute_command(
                 if _LOGGER_INFO_ENABLED:
                     _LOGGER.info("Encountered KeyboardInterrupt.")
                 raise _k
-            except Exception as e:
-                _LOGGER.exception("Encountered unexpected Exception.")
-                if retry_num < retries - 1:
+            except AssertionError as e:
+                _LOGGER.critical("Encountered AssertionError: %s", str(e))
+                if retry_num < retries:
                     continue
+                raise e
+            except Exception as e:
+                _LOGGER.exception("Encountered unexpected Exception: %s", type(e))
                 raise e
         return False
 

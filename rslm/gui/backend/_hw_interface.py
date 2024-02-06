@@ -47,9 +47,8 @@ class LedBackend:
         return self.__monitor_result.get_cmd_result_as_dict()
 
     def __execute_monitoring_cmd(self) -> None:
-        result_obj: GenericCommand = execute_cmd(
-            executor=self.cmd_executor, cmd=TEC_STATUS_CMD()
-        )  # type: ignore
+        result_obj: GenericCommand = TEC_STATUS_CMD()
+        execute_cmd(executor=self.cmd_executor, cmd=result_obj)  # type: ignore
         if not result_obj.timed_out.is_set():
             self.__monitor_result = result_obj
             return
@@ -59,15 +58,17 @@ class LedBackend:
             self.cmd_player.pause()
 
     async def _monitoring_loop(self) -> None:
-        await _asyncio.sleep(1.5)
+        _t: int = int(self.cmd_executor.hw.read_timeout)
+        await _asyncio.sleep(3)
         while True:
-            await _asyncio.sleep(1.5)
             self.__execute_monitoring_cmd()
-            if self.error_state.is_set():
-                LOGGER.critical("BACKEND HAS ENTERED ERROR STATE.")
-                return
-            if SIGINT_RECEIVED.is_set():
-                return
+            for _ in range(5):
+                await _asyncio.sleep(_t // 5)
+                if self.error_state.is_set():
+                    LOGGER.critical("BACKEND HAS ENTERED ERROR STATE.")
+                    return
+                if SIGINT_RECEIVED.is_set():
+                    return
 
     async def aquire(self, session_id: str) -> bool:
         if session_id == self.session_id:
@@ -180,7 +181,15 @@ class LedBackend:
         """
         if self.error_state.is_set():
             return
+
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
+
+        # try:
+        #     execute_cmd(cmd=cmd, executor=self.cmd_executor)
+        # except RuntimeError as e:
+        #     LOGGER.exception(e)
+        #     self.cmd_player.pause()
+        #     self.error_state.set()
 
     def _set_playlist(
         self,

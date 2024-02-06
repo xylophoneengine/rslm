@@ -4,6 +4,7 @@
     Name definitions with an underscore will be filtered out. This way using the dir()-function all
     relevant classes can be attained programmatically.
 """
+
 import logging as _logging
 import re as _re
 import typing as _tp
@@ -139,7 +140,7 @@ class TecStart(_BaseTecCommand):
         elif "ok" in _msg:
             self._execution_successful_flag.set()
         else:
-            raise AssertionError(f"Unexpected hardware return value: '{msg}'")
+            raise AssertionError(f"Unexpected hardware return value: '{_msg}'")
 
 
 class TecStop(_BaseTecCommand):

@@ -184,19 +184,8 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             self._hw_return_val_dict = {"msg": msg, "timestamp": _time.time()}
             self._execution_successful_flag.set()
             return
+
         self._parse_cmd_result(msg=msg)
-        self.set_cmd_as_executed()
-        if LOGGER_DEBUG_ENABLED:
-            LOGGER.debug(
-                """
-    Command execution successful.
-    ID: %s
-    Command: '%s'
-    Result: '%s'""",
-                self.uuid,
-                str(self),
-                self.get_cmd_result_as_str(),
-            )
 
     @abstractmethod
     def _parse_cmd_result(self, msg: str) -> None:

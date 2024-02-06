@@ -65,12 +65,14 @@
     bytesize = 8               # byte size of messages
     parity = "N"               # 'N', 'E', 'O', 'M', or, 'S'
     stopbits = 1               # 1, 1.5, or, 2
-    read_timeout = 1.0         # max time to wait on read operations in seconds
+    read_timeout = 20.0        # max time to wait on read operations in seconds
     write_timeout = 1.0        # max time to wait on write operations in seconds
     max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
     line_terminator = "\r\n"   # character used to encode a new line
     message_terminator = "# "  # characters used to encode the end of mesdsages sent by serial device
-    encoding = "utf-8"
+    encoding = "utf-8"         # encoding of messages
+    tec_driver_boards = 4      # number of TEC driver boards  # TODO: implement functionality
+
 
 [API]
     # This section contains configuration flags for the API
