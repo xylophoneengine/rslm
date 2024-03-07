@@ -63,9 +63,11 @@ def _string_input_field(
 ) -> CustomFletControl:
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         str_input: StringInput = StringInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
-            if not default_val
-            else default_val,
+            default_val=(
+                _attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+                if not default_val
+                else default_val
+            ),
             valid_vals=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -87,9 +89,11 @@ def _int_input_field(
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded int input
         return IntegerInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
-            if default_val is None
-            else default_val,
+            default_val=(
+                _attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+                if default_val is None
+                else default_val
+            ),
             int_range=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -109,9 +113,11 @@ def _float_input_field(
     if API_CONFIG_VALID_VALUES_SECTION_ID in _attr_specs:
         # bounded float input
         return FloatInput(
-            default_val=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
-            if default_val is None
-            else default_val,
+            default_val=(
+                _attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID][0]
+                if default_val is None
+                else default_val
+            ),
             float_range=_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID],
             description=f"Choose a value for the '{_attr}' attribute:",
             tooltip=f"Enter a value {_attr_specs[API_CONFIG_VALID_VALUES_SECTION_ID]}",
@@ -172,21 +178,22 @@ class _Configurator(flt.UserControl):
         self.view = self._col
         return self.view
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         GlobalResizeHandler.add_resize_handler(self.uuid, self._resize)
-        return await super().did_mount_async()
+        return super().did_mount()
 
-    async def will_unmount_async(self) -> None:
-        async with self._async_lock:
-            if self._col.controls:
-                # for ctrl in self._col.controls:
-                #     if isinstance(ctrl, CustomFletControl):
-                #         del self.resize_handlers[ctrl.uuid]
-                # for attr in self.attr_to_ctrl_dict:
-                #     del self.attr_to_ctrl_dict[attr]
-                self._col.controls = None
+    def will_unmount(self) -> None:
+        # async with self._async_lock:
+        #     if self._col.controls:
+        #         # for ctrl in self._col.controls:
+        #         #     if isinstance(ctrl, CustomFletControl):
+        #         #         del self.resize_handlers[ctrl.uuid]
+        #         # for attr in self.attr_to_ctrl_dict:
+        #         #     del self.attr_to_ctrl_dict[attr]
+        #         self._col.controls = None
+        self._col.controls = None
         GlobalResizeHandler.remove_resize_handler(self.uuid)
-        return await super().will_unmount_async()
+        return super().will_unmount()
 
     async def configure_output(self) -> List[str]:
         """reads the the values from the configuration form stored in self.cmd_configurator
@@ -419,9 +426,8 @@ class CreateGenericCommandDialog(flt.UserControl):
         # return await e.page.update_async()
 
     def build(self) -> flt.Column:
-        self.cmd_configurator: Optional[
-            _Configurator
-        ] = None  # TODO extend to be able to configure macros
+        self.cmd_configurator: Optional[_Configurator] = None
+        # TODO extend to be able to configure macros
 
         self.type_selector: flt.Dropdown = flt.Dropdown(
             label="Command Type",
@@ -500,7 +506,7 @@ class CreateGenericCommandDialog(flt.UserControl):
             await self.page.update_async()
         return
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         """called after component is added to the page.
         here it loads options into the form depending if the page is in expert mode or not.
 
@@ -550,17 +556,18 @@ class CreateGenericCommandDialog(flt.UserControl):
         _options.append(flt.dropdown.Option(MACRO_SELECTOR_LABEL))
 
         self.type_selector.options = _options
+        assert self.page
+        self.page.run_task(self.type_selector.update_async)
+        # asyncio.get_running_loop().run_until_complete(self.type_selector.update_async())
 
-        await self.type_selector.update_async()
+        super().did_mount()
 
-        await super().did_mount_async()
-
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         # called before component is removed from page
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
         if self.cmd_configurator:
-            await self.cmd_configurator.will_unmount_async()
-        await super().will_unmount_async()
+            self.cmd_configurator.will_unmount()
+        super().will_unmount()
 
     async def output_is_valid(self) -> bool:
         async with self.__async_lock:
@@ -974,15 +981,15 @@ class Playlist(flt.UserControl):
                 pass
         return
 
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         assert self.page
         # if self.page.floating_action_button:
         #     if self.page.floating_action_button.data == self.uuid:
         # self.page.floating_action_button = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
-        return await super().will_unmount_async()
+        return super().will_unmount()
 
-    # async def did_mount_async(self) -> None:
+    # def did_mount(self) -> None:
     # assert self.page
     # self.page.floating_action_button = flt.FloatingActionButton(
     #     text="Add Item",
@@ -992,7 +999,7 @@ class Playlist(flt.UserControl):
     # )
 
     # await self.page.update_async()
-    # return await super().did_mount_async()
+    # return super().did_mount()
 
     async def update_async(self, update_all: bool = False) -> None:
         if update_all:

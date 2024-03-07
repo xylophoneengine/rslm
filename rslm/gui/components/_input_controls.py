@@ -166,7 +166,9 @@ class IntegerInput(CustomFletControl):
                 "Please pass a sequence of valid values or integer bounds. Not both"
             )
 
-        assert default_val is not None and isinstance(default_val, int)
+        assert default_val is not None and (
+            isinstance(default_val, int) or isinstance(default_val, float)
+        )
 
         self.default: int = default_val
         self.__range: Optional[List[int]] = int_range
@@ -183,9 +185,11 @@ class IntegerInput(CustomFletControl):
             min=self.__range[0],
             max=self.__range[1],
             divisions=max(self.__range) - min(self.__range),
-            value=int((max(self.__range) - min(self.__range)) * 0.5)
-            if self.default is None
-            else self.default,
+            value=(
+                int((max(self.__range) - min(self.__range)) * 0.5)
+                if self.default is None
+                else self.default
+            ),
             # width=self.width * 0.85,
             label="{value}",  # flet internally replaces {value} with slider value
         )
@@ -279,7 +283,7 @@ class IntegerInput(CustomFletControl):
         assert self.__valids
 
         self.__dropdown: flt.Dropdown = flt.Dropdown(
-            options=[flt.dropdown.Option(key=_) for _ in self.__valids],
+            options=[flt.dropdown.Option(key=_) for _ in self.__valids],  # type: ignore
             value=str(self.default),
             border_color=BORDER_COLOR,
             expand=True,
@@ -357,7 +361,7 @@ class IntegerInput(CustomFletControl):
         self.view = view
         return self.view
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         async def __resize_int_slider_broken(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__slider.width = self.width * 0.845
@@ -393,11 +397,11 @@ class IntegerInput(CustomFletControl):
             GlobalResizeHandler.add_resize_handler(
                 event_id=self.uuid, handler=__resize_int_field
             )
-        return await super().did_mount_async()
+        return super().did_mount()
 
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
-        return await super().will_unmount_async()
+        return super().will_unmount()
 
 
 class FloatInput(CustomFletControl):
@@ -487,7 +491,7 @@ class FloatInput(CustomFletControl):
         assert self.__valids
 
         self.__dropdown: flt.Dropdown = flt.Dropdown(
-            options=[flt.dropdown.Option(key=float(_)) for _ in self.__valids],
+            options=[flt.dropdown.Option(key=str(float(_))) for _ in self.__valids],
             value=str(float(self.default)),
             border_color=BORDER_COLOR,
             expand=True,
@@ -605,7 +609,7 @@ class FloatInput(CustomFletControl):
         )
         return self.view
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         async def __resize_float_text_field(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__float_field.width = self.width * 0.99
@@ -625,11 +629,11 @@ class FloatInput(CustomFletControl):
             GlobalResizeHandler.add_resize_handler(
                 event_id=self.uuid, handler=__resize_float_text_field
             )
-        return await super().did_mount_async()
+        return super().did_mount()
 
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
-        return await super().will_unmount_async()
+        return super().will_unmount()
 
 
 class BoolInput(CustomFletControl):
@@ -733,11 +737,11 @@ class BoolInput(CustomFletControl):
         )
         return self.view
 
-    async def did_mount_async(self):
-        return await super().did_mount_async()
+    def did_mount(self):
+        return super().did_mount()
 
-    async def will_unmount_async(self):
-        return await super().will_unmount_async()
+    def will_unmount(self):
+        return super().will_unmount()
 
 
 class StringInput(CustomFletControl):
@@ -824,7 +828,7 @@ class StringInput(CustomFletControl):
     def __init_dropdown(self) -> flt.Control:
         assert self.__valids
         self.__dropdown: flt.Dropdown = flt.Dropdown(
-            options=[flt.dropdown.Option(key=_) for _ in self.__valids if _],
+            options=[flt.dropdown.Option(key=_) for _ in self.__valids if _],  # type: ignore
             value=self.value,
             border_color=BORDER_COLOR,
             expand=True,
@@ -887,7 +891,7 @@ class StringInput(CustomFletControl):
         )
         return self.view
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         async def __resize_str_field(e: flt.ControlEvent) -> None:
             if self.width:
                 self.__field.width = self.width * 0.99
@@ -902,8 +906,8 @@ class StringInput(CustomFletControl):
             event_id=self.uuid,
             handler=__resize_str_field if not self.__valids else __resize_str_dropdown,
         )
-        return await super().did_mount_async()
+        return super().did_mount()
 
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
-        return await super().will_unmount_async()
+        return super().will_unmount()

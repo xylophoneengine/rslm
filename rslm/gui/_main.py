@@ -6,7 +6,7 @@ import uuid
 from typing import Optional
 
 import flet as flt
-import flet_fastapi
+import flet.fastapi as flet_fastapi
 import uvicorn
 from fastapi import APIRouter
 
@@ -71,7 +71,7 @@ async def _aquire_backend(page: flt.Page) -> bool:
         if await _aquire_backend(e.page):
             return await configure_flet_app(e.page)
 
-    await page.add_async(
+    page.add(
         flt.Column(
             [
                 flt.Text(
@@ -103,7 +103,8 @@ async def __main(page: flt.Page) -> None:
     page.on_close = _release_backend
     page.on_disconnect = _release_backend
     page.on_logout = _release_backend
-    if await _aquire_backend(page):
+    backend_aquired: bool = await _aquire_backend(page)
+    if backend_aquired:
         await configure_flet_app(page)
 
 
@@ -118,8 +119,28 @@ def start_gui_as_standalone(
         loop.run_until_complete(
             future=flt.app_async(target=__main, upload_dir=UPLOAD_DIR)  # type: ignore
         )
+        # flt.app(target=__main, upload_dir=UPLOAD_DIR)
         if BACKEND.LED_BACKEND:
             BACKEND.kill_backend()
+    except TypeError as e:
+        """TODO: bump Python version to 3.9+
+        flet v0.21.0 and higher require Python 3.9+
+        versions: v0.21.0 and v0.21.1 seem to work fine as long as the Runtime Error:
+            '
+            flet_runtime/flet_socket_server.py", line 188, in close
+                self.__executor.shutdown(wait=False, cancel_futures=True)
+            TypeError: shutdown() got an unexpected keyword argument 'cancel_futures'
+            '
+        is ignored when closing the app
+        """
+        if BACKEND.LED_BACKEND:
+            BACKEND.kill_backend()
+        if (
+            e.args[0]
+            != "shutdown() got an unexpected keyword argument 'cancel_futures'"
+        ):
+            LOGGER.exception(e)
+        sys.exit(-1)
     except KeyboardInterrupt:
         print("Received KeyboardInterrupt. Now shutting down.")
         if BACKEND.LED_BACKEND:

@@ -88,8 +88,6 @@ class PlayerControls(_flt.UserControl):
         _progress: float = LED_BACKEND.get_progressed_time()
         _total: float = LED_BACKEND.get_cmd_delay()
 
-        print(_progress, _total)
-
         self.progressed_time.current.value = (
             f"{int(_progress) if _progress > 0 else '-'} s"
         )
@@ -241,11 +239,11 @@ class PlayerControls(_flt.UserControl):
             await self.playlist.highlight_track(idx=await LED_BACKEND.next_track_idx())
             await self.playlist.update_async()
 
-    async def did_mount_async(self) -> None:
+    def did_mount(self) -> None:
         """executed by flet framework after visual components are loaded and
         configures the player using async tasks"""
         self.is_mounted.set()
-        await super().did_mount_async()
+        super().did_mount()
 
         async def __load_tracks():
             assert LED_BACKEND
@@ -270,6 +268,7 @@ class PlayerControls(_flt.UserControl):
         _asyncio.create_task(self.__track_highlight_loop())
         _asyncio.create_task(self.__progress_update_loop())
 
-    async def will_unmount_async(self) -> None:
+    def will_unmount(self) -> None:
         self.is_mounted.clear()
-        return await super().will_unmount_async()
+        # return await super().will_unmount_async()
+        return super().will_unmount()

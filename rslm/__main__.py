@@ -78,7 +78,7 @@ def main():
         from rslm.gui import start_as_webserver
 
         start_as_webserver(
-            host="0.0.0.0",
+            host="localhost",
             port=args.port,
             config_file=args.configfile,
             simulation=args.simulation,
