@@ -5,18 +5,19 @@ import time
 from typing import Iterable, List, Type
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
 LOGGER = logging.getLogger(__name__)
 
 sys.path.append(os.getcwd())
 try:
     from rslm import (
         CmdExecutor,
+        CommandBuilder,
+        GenericCommand,
         GenericHardwareSimulator,
         LedControl,
         hw_response_simulator,
     )
-    from rslm.led_command_lib import CommandBuilder, GenericCommand
     from rslm.led_command_lib.fake_test_lib import FakeCommand
 except ImportError as ie:
     print("import error")

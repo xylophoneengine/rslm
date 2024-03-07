@@ -1,6 +1,7 @@
 import abc as _abc
 import logging as _logging
 import random as _random
+import time
 import typing as _tp
 from time import sleep as _sleep
 
@@ -14,10 +15,31 @@ _LOGGER_DEBUG_ENABLED: bool = _LOGGER.isEnabledFor(_logging.DEBUG)
 _LOGGER_INFO_ENABLED: bool = _LOGGER.isEnabledFor(_logging.INFO)
 
 
+class CustomHandler:
+    def __init__(self):
+        self.__handle_callable: _tp.Optional[
+            _tp.Callable[..., _tp.Awaitable[_tp.Any]]
+        ] = None
+
+    def log(self, record: str):
+        if self.__handle_callable is not None:  # and self.__flet_page:
+            self.__handle_callable(record)
+
+    def reset_handler(self):
+        self.__handle_callable = None
+
+    def set_handler(self, hcallable: _tp.Callable) -> None:
+        self.__handle_callable = hcallable
+
+
+COMMS_LOGGER: CustomHandler = CustomHandler()
+
+
 class BaseHardwareSimulatorClass(_abc.ABC):
     def __init__(self):
         self.read_timeout: int = 5
         self.write_timeout: int = 5
+        self.communications_logger: CustomHandler = COMMS_LOGGER
 
     @_abc.abstractmethod
     def close_port(self):
@@ -29,6 +51,14 @@ class BaseHardwareSimulatorClass(_abc.ABC):
         cmd_str: _tp.Union[str, _tp.List[str]],
     ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
         pass
+
+    def set_log_handler_callable(
+        self, func: _tp.Callable[..., _tp.Awaitable[_tp.Any]]
+    ) -> None:
+        self.communications_logger.set_handler(func)
+
+    def reset_log_handler_callable(self) -> None:
+        self.communications_logger.reset_handler()
 
 
 class GenericHardwareSimulator(BaseHardwareSimulatorClass):
@@ -39,7 +69,11 @@ class GenericHardwareSimulator(BaseHardwareSimulatorClass):
         self,
         cmd_str: _tp.Union[str, _tp.List[str]],
     ) -> _tp.Optional[_tp.Union[str, _tp.List[_tp.Optional[str]]]]:
-        print("Simulate execution of: ", cmd_str)
+
+        r: str = "".join(_random.sample(str(cmd_str), len(str(cmd_str))))
+        self.communications_logger.log(f"{time.ctime()} >> " + str(cmd_str))
+        self.communications_logger.log(r)
+        return r
 
 
 class HWInterface(BaseHardwareSimulatorClass):
@@ -129,6 +163,7 @@ class HWInterface(BaseHardwareSimulatorClass):
                     self.discard_in_waiting_bytes()
                     self.close_port()
                     return None
+            self.communications_logger.log(f"{time.ctime()} >>" + cmd_echo)
             if cmd != cmd_echo:
                 _LOGGER.critical(
                     """
@@ -149,6 +184,7 @@ class HWInterface(BaseHardwareSimulatorClass):
             answer: str = self.port.read_until(
                 bytes(self.msg_terminator, self.encoding)
             ).decode(self.encoding)
+            self.communications_logger.log(answer)
             return answer
 
         def __execute_list_of_str(cmds: _tp.List[str]) -> _tp.List[_tp.Optional[str]]:
@@ -208,11 +244,12 @@ def hw_response_simulator(hw: HWInterface, cmd_str: _GenericCommand) -> None:
         if cmd_str.timed_out.is_set():
             return  # cmd_str
         _: str = cmd_str.get_executable_string()
+        return_val: str = str(hw.execute(cmd_str=_))
         cmd_str.set_cmd_result(
-            "".join(_random.sample(str(_), len(str(_)))), ignore_result_check=True
+            return_val, ignore_result_check=True
         )  # random string response and do not check result as we are simulating
         cmd_str.set_cmd_as_executed()
-        return  # cmd_str
+        return
     except KeyboardInterrupt as _k:
         raise _k
     except Exception as e:

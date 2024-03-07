@@ -1,8 +1,8 @@
 import logging
 import threading
+import typing as _tp
 from queue import Empty, Queue
 from time import perf_counter, sleep
-from typing import Callable, List, Optional, Sequence, Union
 
 import tomllib_python311
 from rslm._hw_interface import BaseHardwareSimulatorClass, HWInterface, execute_command
@@ -32,13 +32,13 @@ class CmdExecutor:
     """The ```CmdExecutor``` handles the execution of ```GenericCommands``` on the LED hardware.
     Basically it is a thread with an input queue and awaits elements to execute.
     To adapt this class to other hardware setups exchange the interfacing
-    class and execution callable.
+    class and execution _tp.Callable.
     """
 
     def __init__(
         self,
-        hw_interface: Optional[BaseHardwareSimulatorClass] = None,
-        hw_response_callable: Optional[Callable] = None,
+        hw_interface: _tp.Optional[BaseHardwareSimulatorClass] = None,
+        hw_response_callable: _tp.Optional[_tp.Callable] = None,
         daemon_mode: bool = False,
         config_file: str = "./hw_config.toml",
     ):
@@ -48,7 +48,7 @@ class CmdExecutor:
             class which interfaces with the LED hardware. If None, ```HWInterface``` is used.
 
         hw_response_callable:
-            a callable that takes a ```BaseHardwareSimulatorClass```, commands,
+            a _tp.Callable that takes a ```BaseHardwareSimulatorClass```, commands,
             and, an integer as input to execute passed ```GenericCommand```s.
 
         daemon_mode:
@@ -72,16 +72,22 @@ class CmdExecutor:
         Take a look at ```HWInterface``` for the default implementation
         """
 
-        self.__hw_response_callable: Callable = (
+        self.__hw_response_callable: _tp.Callable = (
             hw_response_callable if hw_response_callable else execute_command
         )
         """interfacing function used to execute ```GenericCommand```s."""
 
-        self.input_queue: Queue[Union[GenericCommand, List[GenericCommand]]] = Queue()
+        self.__input_queue: Queue[
+            _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+        ] = Queue()
         """the Queue where commands to be executed are placed into"""
 
+        self.__interrupt_queue: Queue[GenericCommand] = Queue()
+        """items in this queue will be executed as soon as possible possibly interupting a macro
+        and inserting the command in between concerning execution order"""
+
         # self.output_queue: Queue[GenericCommand] = Queue()
-        self.__thread: Optional[threading.Thread] = None
+        self.__thread: _tp.Optional[threading.Thread] = None
         """the thread which handles execution of elements in the Queue"""
 
         self.__running: bool = False
@@ -94,8 +100,20 @@ class CmdExecutor:
         self.__is_deamon: bool = daemon_mode
         """boolean flag indicating if threads shall be started in daemon mode"""
 
+    def __execute_interrupt_cmds(self) -> None:
+        while True:
+            try:
+                cmd: GenericCommand = self.__interrupt_queue.get_nowait()
+            except Empty:
+                return
+            LOGGER.warning(
+                "Encountered interrupt. Executing the following command out of order\n\t%s",
+                str(cmd),
+            )
+            self.__execute_commands(cmd)
+
     def __execute_commands(
-        self, cmds: Union[List[GenericCommand], GenericCommand]
+        self, cmds: _tp.Union[_tp.List[GenericCommand], GenericCommand]
     ) -> None:
         """command handling the execution of a single ```GenericCommand```.
         # Parameters:
@@ -105,9 +123,11 @@ class CmdExecutor:
         # Raises:
             * forwards all raised exceptions to caller.
         """
+        self.__execute_interrupt_cmds()
         if SIGINT_RECEIVED.is_set():
             LOGGER.critical("Received SIGINT. Now terminating.")
             return
+
         if isinstance(cmds, GenericCommand):
             if cmds.timed_out.is_set():
                 # TODO implement timeout behaviour
@@ -122,15 +142,15 @@ class CmdExecutor:
                 raise e
             with cmds.lock:
                 cmds.lock.notify()
-        elif isinstance(cmds, list):
+        elif isinstance(cmds, _tp.List):
             for _cmd in cmds:
                 if isinstance(_cmd, GenericCommand):
                     return self.__execute_commands(_cmd)
-                elif isinstance(_cmd, list):
+                elif isinstance(_cmd, _tp.List):
                     self.__execute_commands(_cmd)
         else:
             raise TypeError(
-                "Only GenericCommand and List[GenericCommand] are supported. Received %s instead.",
+                "Only GenericCommand and _tp.List[GenericCommand] are supported. Received %s instead.",
                 type(cmds),
             )
 
@@ -138,14 +158,15 @@ class CmdExecutor:
         """this method implements the command execution loop which is run in a seperate thread"""
         while self.__running:
             try:
-                cmd: Union[GenericCommand, List[GenericCommand]] = self.input_queue.get(
-                    block=True, timeout=0.1
+                self.__execute_interrupt_cmds()
+                cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]] = (
+                    self.__input_queue.get(block=True, timeout=0.1)
                 )
-                if isinstance(cmd, GenericCommand) or isinstance(cmd, list):
+                if isinstance(cmd, GenericCommand) or isinstance(cmd, _tp.List):
                     self.__execute_commands(cmd)
                 else:
                     LOGGER.critical(
-                        "Only GenericCommands and List[GenericCommand] are supported. Instead %s was received.",
+                        "Only GenericCommands and _tp.List[GenericCommand] are supported. Instead %s was received.",
                         type(cmd),
                     )
                     continue
@@ -217,7 +238,7 @@ class CmdExecutor:
                 self.__thread.join()
                 self.__thread = None
             # flush input queue
-            self.input_queue = Queue()
+            self.__input_queue = Queue()
         except KeyboardInterrupt as _k:
             LOGGER.critical("Encountered KeyboardInterrupt during shutdown.")
             LOGGER.critical("Proceeding to shutdown safely.")
@@ -226,7 +247,7 @@ class CmdExecutor:
             if self.__thread:
                 self.__thread.join()
                 self.__thread = None
-            self.input_queue = Queue()
+            self.__input_queue = Queue()
             raise _k
         except Exception as _e:
             LOGGER.exception("Encountered unexpected Exception.")
@@ -236,9 +257,27 @@ class CmdExecutor:
         """returns True if the ```CmdExecutor``` is running."""
         return True if self.__running else False
 
+    def interrupt(self, cmd: GenericCommand) -> None:
+        self.__interrupt_queue.put(cmd)
+
+    def queue(self, cmds: _tp.Union[_tp.List[GenericCommand], GenericCommand]) -> None:
+        self.__input_queue.put(cmds)
+
+    def reset_queues(self) -> None:
+        self.__input_queue = Queue()
+        self.__interrupt_queue = Queue()
+
+    def set_log_handler_callable(self, func: _tp.Callable) -> None:
+        self.hw.communications_logger.set_handler(func)
+
+    def reset_log_handler_callable(self) -> None:
+        self.hw.communications_logger.reset_handler()
+
 
 def execute_command_w_logging(
-    processor: CmdExecutor, _cmds: Union[GenericCommand, List[GenericCommand]]
+    processor: CmdExecutor,
+    _cmds: _tp.Union[GenericCommand, _tp.List[GenericCommand]],
+    timeout_override: _tp.Optional[int] = None,
 ) -> None:
     """helper method which simplifies the execution
     of ```GenericCommand```s using a ```CommandExecutor```.
@@ -247,24 +286,30 @@ def execute_command_w_logging(
         the ```CmdExecutor``` to use when executing a ```GenericCommand```.
 
     cmd:
-        a single or a recursive sequence of ```GenericCommand```s to execute
+        a single or a recursive _tp.Sequence of ```GenericCommand```s to execute
 
     # Raises:
         all raised Exceptions are forwarded to the caller.
     """
 
-    def __execute(_cmds: Union[GenericCommand, List[GenericCommand]]):
+    def __execute(_cmds: _tp.Union[GenericCommand, _tp.List[GenericCommand]]):
+        _timeout: int = max(
+            int(1.7 * processor.hw.read_timeout), int(1.7 * processor.hw.write_timeout)
+        )
+        if timeout_override is not None:
+            _timeout = timeout_override
+
         if SIGINT_RECEIVED.is_set():
             return
 
-        if isinstance(_cmds, list):
+        if isinstance(_cmds, _tp.List):
             for _ in _cmds:
                 __execute(_)
             return
 
         if not isinstance(_cmds, GenericCommand):
             raise TypeError(
-                "Only GenericCommands and List[GenericCommand] are supported. Got: %s",
+                "Only GenericCommands and _tp.List[GenericCommand] are supported. Got: %s",
                 type(_cmds),
             )
 
@@ -272,10 +317,9 @@ def execute_command_w_logging(
             raise RuntimeError("CommandExecutor is not running.")
 
         with _cmds.lock:
-            processor.input_queue.put(_cmds)
-            timeout_occured: bool = not _cmds.lock.wait(
-                timeout=int(1.7 * processor.hw.read_timeout)
-            )
+            # processor.__input_queue.put(_cmds)
+            processor.queue(_cmds)
+            timeout_occured: bool = not _cmds.lock.wait(timeout=_timeout)
 
         if not timeout_occured:
             if LOGGER_INFO_ENABLED:
@@ -311,8 +355,8 @@ def execute_command_w_logging(
 
 
 def execute_cmd(
-    executor: CmdExecutor, cmd: Union[GenericCommand, List[GenericCommand]]
-) -> Union[GenericCommand, List[GenericCommand]]:
+    executor: CmdExecutor, cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+) -> None:
     execute_command_w_logging(processor=executor, _cmds=cmd)
 
 
@@ -326,15 +370,17 @@ class CommandPlayer:
 
     def __init__(
         self,
-        cmds: Sequence[
-            Union[GenericCommand, List[GenericCommand]]
+        cmds: _tp.Sequence[
+            _tp.Union[GenericCommand, _tp.List[GenericCommand]]
         ],  # the commands to play
         executor: CmdExecutor,  # the CmdExecutor to use to play commands
         repeat: bool = True,  # wether to repeat the passed playlist
         retries: int = 2,  # number of retries on failed command/command-groups
     ) -> None:
-        self.playlist: Sequence[Union[GenericCommand, List[GenericCommand]]] = cmds
-        """commands to play as nested list"""
+        self.playlist: _tp.Sequence[
+            _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+        ] = cmds
+        """commands to play as nested _tp.List"""
 
         self.player: CmdExecutor = executor
         """the executor which interfaces with the hardware"""
@@ -342,22 +388,22 @@ class CommandPlayer:
         self.repeat: bool = repeat
         """if the commands should be repeated or not"""
 
-        self.next_track: Optional[Union[GenericCommand, List[GenericCommand]]] = (
-            None if not cmds else self.playlist[0]
-        )
+        self.next_track: _tp.Optional[
+            _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+        ] = (None if not cmds else self.playlist[0])
         """"the track which is going to be played next"""
 
         self.next_track_id: int = 0
         """the index of the next track; strating at 0"""
 
-        self.timer: Optional[threading.Timer] = None
+        self.timer: _tp.Optional[threading.Timer] = None
         """the timer object which leads to track execution"""
 
-        self.__timer_start_time: Optional[float] = None
+        self.__timer_start_time: _tp.Optional[float] = None
         """time as float when the last timer was started"""
 
-        self.__delay_override: List[float] = []
-        """stores how much time was left on the timer if player was paused in last position of list"""
+        self.__delay_override: _tp.List[float] = []
+        """stores how much time was left on the timer if player was paused in last position of _tp.List"""
 
         self.retries: int = retries
         """number of retries when a track fails to play"""
@@ -368,11 +414,13 @@ class CommandPlayer:
         self.__paused: bool = False
         """stores true if the player is currently paused"""
 
-        self.prev_results: Optional[Union[GenericCommand, List[GenericCommand]]] = None
+        self.prev_results: _tp.Optional[
+            _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+        ] = None
 
     def __execute_cmd(self) -> None:
         def __check_if_execution_failed(
-            _cmd: Union[GenericCommand, List[GenericCommand]]
+            _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
         ) -> bool:
             def __single_success(_cmd: GenericCommand) -> None:
                 try:
@@ -382,11 +430,11 @@ class CommandPlayer:
                     raise e
 
             def __multiple_successes(
-                _cmd: Union[GenericCommand, List[GenericCommand]]
+                _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
             ) -> None:
                 if isinstance(_cmd, GenericCommand):
                     __single_success(_cmd)
-                elif isinstance(_cmd, list):
+                elif isinstance(_cmd, _tp.List):
                     for _ in _cmd:
                         __multiple_successes(_)
                 else:
@@ -400,7 +448,8 @@ class CommandPlayer:
             return False
 
         def __execute(
-            _player: CmdExecutor, _cmd: Union[GenericCommand, List[GenericCommand]]
+            _player: CmdExecutor,
+            _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]],
         ) -> bool:
             cmd_copy = cmd_carbon_copy(
                 _cmd
@@ -434,7 +483,7 @@ class CommandPlayer:
 
         # TODO implement error handling and notifications
 
-    def __start_timer(self, delay_override: Optional[float] = None) -> None:
+    def __start_timer(self, delay_override: _tp.Optional[float] = None) -> None:
         if not self.next_track:
             self.stop()
             return
@@ -586,7 +635,7 @@ class CommandPlayer:
     def is_repeating(self) -> bool:
         return self.repeat
 
-    def next_command(self) -> Union[GenericCommand, List[GenericCommand]]:
+    def next_command(self) -> _tp.Union[GenericCommand, _tp.List[GenericCommand]]:
         """
         returns the next track and its index in the playlist
         """
@@ -605,33 +654,54 @@ class CommandPlayer:
         return True if self.__paused else False
 
     @staticmethod
-    def __get_delay_of_cmd(cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+    def __get_delay_of_cmd(
+        cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+    ) -> float:
         """
         Returns time in seconds to wait before executing a command.
         Commands which are grouped and need to be executed directly one after the other are
-        expected to be stored in a list. The delay of the (recursively) last element in said list
+        expected to be stored in a _tp.List. The delay of the (recursively) last element in said _tp.List
         is used.
         """
 
-        def __multiple(_cmd: Union[GenericCommand, List[GenericCommand]]) -> float:
+        def __multiple(
+            _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+        ) -> float:
             if isinstance(_cmd, GenericCommand):
                 return _cmd.delay_seconds
             elif isinstance(_cmd, ConsecutiveCommands):
                 return _cmd.get_delay_seconds()
-            elif isinstance(_cmd, list):
+            elif isinstance(_cmd, _tp.List):
                 return __multiple(_cmd[-1])
             raise AssertionError(
-                f"Expected GenericCommand or list of GenericCommands and not '{type(_cmd)}'."
+                f"Expected GenericCommand or _tp.List of GenericCommands and not '{type(_cmd)}'."
             )
 
         return __multiple(cmd)
 
-    def get_playlist(self) -> Sequence[Union[GenericCommand, ConsecutiveCommands]]:
+    def get_playlist(
+        self,
+    ) -> _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]]:
         return cmd_carbon_copy(self.playlist)  # type: ignore
 
     def set_playlist(
         self,
-        playlist: Sequence[Union[GenericCommand, List[GenericCommand]]],
+        playlist: _tp.Sequence[_tp.Union[GenericCommand, _tp.List[GenericCommand]]],
     ) -> None:
         self.playlist = playlist
         self.stop()
+
+    def interrupt(self, cmd: GenericCommand) -> None:
+        """execute a command as soon as possible"""
+        assert self.player.is_running()
+        assert cmd is not None
+        assert isinstance(cmd, GenericCommand)
+        self.player.interrupt(cmd)
+
+    def set_log_handler_callable(
+        self, func: _tp.Callable[..., _tp.Awaitable[_tp.Any]]
+    ) -> None:
+        self.player.set_log_handler_callable(func)
+
+    def reset_log_handler_callable(self) -> None:
+        self.player.reset_log_handler_callable()

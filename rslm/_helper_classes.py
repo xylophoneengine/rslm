@@ -24,7 +24,8 @@ class LedControl:
     def __execute_cmd(
         self, cmd: Union[GenericCommand, List[GenericCommand]]
     ) -> Union[GenericCommand, List[GenericCommand]]:
-        return execute_cmd(executor=self.executor, cmd=cmd)
+        execute_cmd(executor=self.executor, cmd=cmd)
+        return cmd
 
     def __execute_privileged_cmd(self, cmd: GenericCommand) -> Optional[GenericCommand]:
         try:

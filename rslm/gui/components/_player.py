@@ -175,13 +175,25 @@ class PlayerControls(_flt.UserControl):
         _progress: _flt.ProgressBar = _flt.ProgressBar(ref=self.progress_bar, value=0.0)
 
         self.play_button = _flt.IconButton(
-            icon=_flt.icons.PLAY_ARROW, on_click=self.on_play_click, tooltip="Play"
+            icon=_flt.icons.PLAY_ARROW,
+            selected_icon=_flt.icons.PLAY_CIRCLE_FILL,
+            selected_icon_color=_flt.colors.RED,
+            on_click=self.on_play_click,
+            tooltip="Play",
         )
         self.pause_button = _flt.IconButton(
-            icon=_flt.icons.PAUSE, on_click=self.on_pause_click, tooltip="Pause"
+            icon=_flt.icons.PAUSE,
+            selected_icon=_flt.icons.PAUSE_CIRCLE_FILLED_SHARP,
+            selected_icon_color=_flt.colors.RED,
+            on_click=self.on_pause_click,
+            tooltip="Pause",
         )
         self.stop_button = _flt.IconButton(
-            icon=_flt.icons.STOP, on_click=self.on_stop_click, tooltip="Stop"
+            icon=_flt.icons.STOP,
+            selected_icon=_flt.icons.STOP_CIRCLE_OUTLINED,
+            selected_icon_color=_flt.colors.RED,
+            on_click=self.on_stop_click,
+            tooltip="Stop",
         )
         self.next_button = _flt.IconButton(
             icon=_flt.icons.SKIP_NEXT, on_click=self.on_next_click, tooltip="Next"
@@ -192,7 +204,9 @@ class PlayerControls(_flt.UserControl):
             tooltip="Previous",
         )
         self.repeat_button = _flt.IconButton(
-            icon=_flt.icons.REPEAT_SHARP,
+            icon=_flt.icons.REPEAT,
+            selected_icon=_flt.icons.REPEAT_ON,
+            selected_icon_color=_flt.colors.RED,
             on_click=self.on_repeat_click,
             tooltip="Repeat Playlist",
         )

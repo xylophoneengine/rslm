@@ -62,7 +62,9 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
 
     button_container = _flt.Container(
         content=_flt.Row(
-            [
+            scroll=_flt.ScrollMode.ADAPTIVE,
+            # wrap=True,
+            controls=[
                 pick_files_dialog,
                 _flt.ElevatedButton(
                     text="Add Command to Playlist.",
@@ -84,7 +86,7 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                     icon=_flt.icons.DELETE,
                     on_click=__clear_playlist,
                 ),
-            ]
+            ],
         ),
         width=page.width * 0.9,
         height=page.height * 0.1,

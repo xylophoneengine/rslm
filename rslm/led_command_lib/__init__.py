@@ -10,6 +10,7 @@ try:
         GenericCommand,
         cmd_carbon_copy,
         configure_generic_commands,
+        create_dummy_command_from_string,
         reset_execution_state,
     )
 except ImportError as e:

@@ -36,6 +36,7 @@ try:
         CommandBuilder,
         GenericCommand,
         configure_generic_commands,
+        create_dummy_command_from_string,
         deserialize_generic_command_program,
         reset_execution_state,
         serialize_generic_command_program,

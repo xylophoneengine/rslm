@@ -223,7 +223,8 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
 
     def __str__(self):
         """creates string representation of this command"""
-        return self.to_str()
+        # return self.to_str()
+        return self.get_executable_string()
 
     def to_str(self):
         """creates string representation of this command"""
@@ -237,6 +238,9 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         returns the stringh which can be executed.
         Raises Union[AssertionError, AttributeError] if command is invalid
         """
+        if not self.sorted_param_list:
+            # no parameters? no check needed
+            return self.to_str()
         if self._config_section_name is None:
             LOGGER.critical("Command type was not set. Unable to check config.")
             raise AttributeError("Command type not set.")
@@ -467,6 +471,9 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
             assert value >= 0
         super().__setattr__(attr, value)
 
+    def get_specs(self) -> Dict[str, Any]:
+        return self.__get_config()
+
     def get_attr_specs(self, attr: str) -> Dict[str, Any]:
         if attr not in self.sorted_param_list:
             return {}
@@ -489,6 +496,18 @@ class GenericCommand(metaclass=__GenericCommandMetaClass):  # type: ignore
         return _cmd
 
 
+class _DummyGenericCommand(GenericCommand):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    def _parse_cmd_result(self, msg: str) -> None:
+        assert msg
+        _msg: str = msg.replace("\n", "").replace("\r", "")
+        self._hw_return_val = msg
+        self._hw_return_val_dict = {"msg": _msg, "timestamp": _time.time()}
+        self._execution_successful_flag.set()
+
+
 def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> None:
     """
     this functions reverts GenericCommands to an unaltered state. Use this function before the same
@@ -508,6 +527,26 @@ def reset_execution_state(cmd: Union[GenericCommand, List[GenericCommand]]) -> N
             raise AssertionError()
 
     __multiple(cmd)
+
+
+def create_dummy_command_from_string(
+    cmd_str: str, needs_gamemode: bool = False
+) -> GenericCommand:
+    """creates a GenericCommand from a string so it can be processed just like other implemented
+    commands. Do not that this is not advised as it circumvents all checks and just executes the
+    string directly.
+
+    set needs_gamemode to True if the string needs admin priv.
+
+    Strongly discouraged!
+    """
+    cmd: GenericCommand = _DummyGenericCommand(
+        base_command=cmd_str,
+        ordered_param_name_list=[],
+        needs_gamemode=needs_gamemode,
+        advanced_usage=True,
+    )
+    return cmd
 
 
 class ConsecutiveCommands(list):

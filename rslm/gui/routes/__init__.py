@@ -5,6 +5,8 @@ import flet as _flt
 from flet import NavigationRailDestination as _NavigationRailDestination
 from flet import icons as _icons
 
+import rslm.gui._resize_handler as __GlobalResizeHandler
+
 runs_as_webapp: bool = False
 UPLOAD_DIR: str = "./.uploads"
 
@@ -15,18 +17,15 @@ UPLOAD_DIR: str = "./.uploads"
 """
 APP_ROOT_ROUTE: str = "/"
 __ROOT_ROUTE: str = APP_ROOT_ROUTE
-# __MONITOR_ROUTE: str = APP_ROOT_ROUTE + "/monitor"
-# __CMDPLAYER_ROUTE: str = APP_ROOT_ROUTE + "/player"
+__MONITOR_ROUTE: str = APP_ROOT_ROUTE + "/monitor"
 __PLAYLIST_CREATOR_ROUTE: str = APP_ROOT_ROUTE + "/playlist_creator"
-# __PLAYGROUND_ROUTE: str = APP_ROOT_ROUTE + "/playground"
+
 
 # MAP ROUTES TO THEIR PYTHON MODULE
 ALL_ROUTES: _tp.Dict[str, str] = {
     __ROOT_ROUTE: "rslm.gui.routes.root",
-    # __MONITOR_ROUTE: "rslm.gui.routes.monitor",
-    # __CMDPLAYER_ROUTE: "rslm.gui.routes.cmd_player",
+    __MONITOR_ROUTE: "rslm.gui.routes.monitor",
     __PLAYLIST_CREATOR_ROUTE: "rslm.gui.routes.playlist_creator",
-    # __PLAYGROUND_ROUTE: "rslm.gui.routes.playground",
 }
 """
     This dictionary maps routes to their respective Python modules in which implements the WebApp
@@ -59,8 +58,7 @@ DEFAULT_ICON = _icons.ERROR_OUTLINE
 # Map which icon to use for each destination
 ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
     __ROOT_ROUTE: _icons.MAPS_HOME_WORK_OUTLINED,
-    # __MONITOR_ROUTE: _icons.MONITOR_HEART_OUTLINED,
-    # __CMDPLAYER_ROUTE: _icons.QUEUE_MUSIC,
+    __MONITOR_ROUTE: _icons.TERMINAL_OUTLINED,
     __PLAYLIST_CREATOR_ROUTE: _icons.EDIT_OUTLINED,
 }
 
@@ -126,21 +124,22 @@ async def __on_rail_change(e: _flt.ControlEvent) -> None:
     assert e.control.selected_index is not None
     assert hasattr(e.page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS")
 
-    ROUTE_NAVIGATIONRAIL_DESTINATIONS: _tp.Dict[
-        _NavigationRailDestination, str
-    ] = getattr(e.page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS")
+    ROUTE_NAVIGATIONRAIL_DESTINATIONS: _tp.Dict[_NavigationRailDestination, str] = (
+        getattr(e.page, "ROUTE_NAVIGATIONRAIL_DESTINATIONS")
+    )
     selected_destination: _flt.NavigationRailDestination = e.control.destinations[
         e.control.selected_index
     ]
     await change_route(ROUTE_NAVIGATIONRAIL_DESTINATIONS[selected_destination], e.page)
 
-    e.control.selected_index = None
+    # e.control.selected_index = None
     """
         TODO: fix on flet version bump
         Normally when using a NavigationRail the selected icon is changed and recolored.
         However, in version flet==0.14.0 there seems to be a bug where coloring is sticky and
         does not always correspond to the actually selected route.
     """
+    await __GlobalResizeHandler.global_resize_handler(e)
     return await e.page.update_async()
 
 

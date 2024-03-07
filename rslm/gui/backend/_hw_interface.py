@@ -1,12 +1,15 @@
 import asyncio as _asyncio
 import logging
 import typing as _tp
-from queue import Queue
 
 from rslm._executor import CmdExecutor, CommandPlayer, execute_cmd
 from rslm._hw_interface import GenericHardwareSimulator, hw_response_simulator
 from rslm._sigint_handling import SIGINT_RECEIVED
-from rslm.led_command_lib import ConsecutiveCommands, GenericCommand
+from rslm.led_command_lib import (
+    ConsecutiveCommands,
+    GenericCommand,
+    create_dummy_command_from_string,
+)
 from rslm.led_command_lib.tec import TecStatus
 from rslm.macros import InitLeds
 
@@ -121,7 +124,8 @@ class LedBackend:
             return
         self.cmd_player.stop()
         execute_cmd(cmd=InitLeds(preconstruct=True), executor=self.cmd_executor)
-        self.cmd_executor.input_queue = Queue()
+        # self.cmd_executor.__input_queue = Queue()
+        self.cmd_executor.reset_queues()
 
     async def next(self, session_id: str) -> None:
         if self.error_state.is_set():
@@ -236,3 +240,19 @@ class LedBackend:
         self.error_state.clear()
         self.__execute_monitoring_cmd()
         return self.error_state.is_set()
+
+    async def execute_interrupting_cmd(self, cmd_str: str) -> str:
+        assert self.cmd_executor
+        cmd: GenericCommand = create_dummy_command_from_string(cmd_str)
+        _timeout: int = max(
+            int(1.7 * self.cmd_executor.hw.read_timeout),
+            int(1.7 * self.cmd_executor.hw.write_timeout),
+        )
+        with cmd.lock:
+            self.cmd_executor.interrupt(cmd)
+            timeout_occured: bool = not cmd.lock.wait(timeout=_timeout)
+        return (
+            "timeout occured"
+            if timeout_occured
+            else cmd.get_cmd_result_as_dict()["msg"]  # type: ignore
+        )
