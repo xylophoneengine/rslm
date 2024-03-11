@@ -1,6 +1,5 @@
 # TODO document UserControls and Control interplay
 import asyncio
-import logging
 import uuid
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Sequence, TypeVar, Union
@@ -32,9 +31,6 @@ from rslm.led_command_lib._generic_command import (
 )
 from rslm.led_command_lib._serialization import ConsecutiveCommands
 
-LOGGER = logging.getLogger("flet_core")
-LOGGER.setLevel(logging.WARNING)
-
 DEFAULT_GROUP_ID: str = "default_playlist_group"
 
 COMMAND_LIBS: Dict[str, ModuleType] = {
@@ -49,12 +45,6 @@ DraggableTrack = TypeVar("DraggableTrack")  # type: ignore
 
 
 BORDER_COLOR = flt.colors.WHITE70
-
-
-LOGGER = logging.getLogger("flet_core")
-LOGGER.setLevel(logging.WARNING)
-
-
 REGISTERED_MACROS = {}
 
 
@@ -314,7 +304,7 @@ class MacroConfigurator(_Configurator):
         and configures the GenericCommand stored in self.output.
         returns list of attribute names which could not be set.
         """
-        print(f"Configuring Macro: {self.cmd}")
+        # print(f"Configuring Macro: {self.cmd}")
         malformed_params: List[str] = []
         for param, ctrl in self.attr_to_ctrl_dict.items():
             try:

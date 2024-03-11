@@ -11,7 +11,6 @@ from rslm.led_command_lib import GenericCommand as _GenericCommand
 
 _logging.getLogger(__name__).addHandler(_logging.NullHandler())
 _LOGGER = _logging.getLogger(__name__)
-_LOGGER_DEBUG_ENABLED: bool = _LOGGER.isEnabledFor(_logging.DEBUG)
 _LOGGER_INFO_ENABLED: bool = _LOGGER.isEnabledFor(_logging.INFO)
 
 
@@ -248,6 +247,7 @@ def hw_response_simulator(hw: HWInterface, cmd_str: _GenericCommand) -> None:
         cmd_str.set_cmd_result(
             return_val, ignore_result_check=True
         )  # random string response and do not check result as we are simulating
+        _sleep(0.2)  # simulate hw-delay
         cmd_str.set_cmd_as_executed()
         return
     except KeyboardInterrupt as _k:

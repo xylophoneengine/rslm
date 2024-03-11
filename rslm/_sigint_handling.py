@@ -5,15 +5,12 @@ In other words, if the main thread is not alive, blocked, or, waiting on an even
 then SIGINT will only be processed once the main thread is freed up. Threads do not receive signals
 in Python.
 """
+
 import logging
 import signal
 import threading
 
-logging.getLogger(__name__).addHandler(logging.NullHandler())
-logging.basicConfig(level=logging.DEBUG)
 LOGGER = logging.getLogger(__name__)
-
-
 SIGINT_RECEIVED: threading.Event = threading.Event()
 """This flag is set if main thread is not blocked.
 This whole library needs the main thread to be alive and not blocked to be able to set this flag
@@ -30,4 +27,11 @@ def _keyboard_interrupt_handler(signum, frame) -> None:
     raise KeyboardInterrupt()
 
 
-signal.signal(signal.SIGINT, _keyboard_interrupt_handler)  # register new SIGINT handler
+def register():
+    LOGGER.critical("Registering sigint handler.")
+    signal.signal(
+        signal.SIGINT, _keyboard_interrupt_handler
+    )  # register new SIGINT handler
+
+
+register()

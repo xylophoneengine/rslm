@@ -26,7 +26,7 @@ class LedBackend:
         simulate_hardware: bool = True,
     ) -> None:
         # configure_generic_commands(config_file=config_file)
-        self.__simulation_mode: bool = simulate_hardware
+        self.simulation_mode: bool = simulate_hardware
         self.cmd_executor: CmdExecutor = CmdExecutor(
             hw_interface=GenericHardwareSimulator() if simulate_hardware else None,
             hw_response_callable=hw_response_simulator if simulate_hardware else None,
@@ -232,7 +232,7 @@ class LedBackend:
         return self.cmd_player.get_current_track_duration()
 
     def is_simulating(self) -> bool:
-        return self.__simulation_mode
+        return self.simulation_mode
 
     async def attempt_reconnect(self) -> bool:
         if not self.error_state.is_set():

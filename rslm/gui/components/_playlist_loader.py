@@ -9,8 +9,7 @@ import rslm.gui.routes as routes
 from rslm.led_command_lib._generic_command import ConsecutiveCommands, GenericCommand
 from rslm.led_command_lib._serialization import deserialize_generic_command_program
 
-LOGGER = logging.getLogger("flet_core")
-LOGGER.setLevel(logging.WARNING)
+LOGGER = logging.getLogger(__name__)
 
 
 class PlaylistPicker(_flt.UserControl):
@@ -46,9 +45,9 @@ class PlaylistPicker(_flt.UserControl):
             )
 
             if isinstance(_, GenericCommand):
-                self.playlist = [_]
+                self.playlist = [_]  # type: ignore
             elif isinstance(_, list):
-                self.playlist = _
+                self.playlist = _  # type: ignore
             else:
                 raise AssertionError()
 

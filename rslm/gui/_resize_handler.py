@@ -30,6 +30,11 @@ async def global_resize_handler(e: flt.ControlEvent) -> None:
     global _FLET_PAGE
     assert _FLET_PAGE
     for _, handler in __RESIZE_HANDLERS.items():
-        await handler(e)
+        try:
+            await handler(e)
+        except (
+            AssertionError
+        ):  # skip control handlers for components that are not mounted
+            pass
 
     return await _FLET_PAGE.update_async()

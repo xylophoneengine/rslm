@@ -68,6 +68,8 @@ def main():
     args = parser.parse_args()
 
     logging.basicConfig(level=getattr(logging, args.debug))
+    logging.getLogger("flet_core").setLevel(logging.CRITICAL)
+    logging.getLogger("flet_runtime").setLevel(logging.CRITICAL)
 
     if args.createconfig:
         with open(os.path.join(os.getcwd(), args.config_file), "w") as f:

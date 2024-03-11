@@ -14,10 +14,10 @@ import rslm.gui._resize_handler as GlobalResizeHandler
 import rslm.gui.backend as BACKEND
 import rslm.gui.rest_api as rest_api
 import rslm.gui.routes as routes
+from rslm._sigint_handling import register as _register_sigint_handler
 from rslm.gui.routes import UPLOAD_DIR, exit_view, register_routes
 
-LOGGER = logging.getLogger("flet_core")
-LOGGER.setLevel(logging.WARNING)
+LOGGER = logging.getLogger(__name__)
 
 SECRET_KEY: str = str(uuid.uuid4())
 
@@ -99,10 +99,26 @@ def configure_backend(
         )
 
 
+async def init_backend(page: flt.Page) -> None:
+    assert BACKEND.LED_BACKEND, "No backend was configured."
+    if BACKEND.LED_BACKEND.simulation_mode:
+        return
+    page.add(
+        flt.Markdown("# Configuring hardware, please wait..."),
+        flt.ProgressRing(),
+        # flet bug? if not added at the same time second element will not be rendered
+    )
+    page.run_task(BACKEND.initialize_hardware)
+    if page.controls:
+        page.controls.clear()
+
+
 async def __main(page: flt.Page) -> None:
     page.on_close = _release_backend
     page.on_disconnect = _release_backend
     page.on_logout = _release_backend
+    _register_sigint_handler()  # if not explicitly called, flet overrides the global sigint handler
+    await init_backend(page)
     backend_aquired: bool = await _aquire_backend(page)
     if backend_aquired:
         await configure_flet_app(page)
@@ -112,7 +128,7 @@ def start_gui_as_standalone(
     config_file: str = "./hw_config.toml",
     simulation: bool = True,
 ) -> None:
-    configure_backend(config_file, simulation=simulation)
+    configure_backend(config_file_path=config_file, simulation=simulation)
     try:
         routes.runs_as_webapp = False
         loop = asyncio.get_event_loop()
@@ -136,8 +152,8 @@ def start_gui_as_standalone(
         if BACKEND.LED_BACKEND:
             BACKEND.kill_backend()
         if (
-            e.args[0]
-            != "shutdown() got an unexpected keyword argument 'cancel_futures'"
+            "shutdown() got an unexpected keyword argument 'cancel_futures'"
+            not in e.args[0]
         ):
             LOGGER.exception(e)
         sys.exit(-1)

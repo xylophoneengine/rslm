@@ -299,11 +299,10 @@ def execute_command_w_logging(
         if timeout_override is not None:
             _timeout = timeout_override
 
-        if SIGINT_RECEIVED.is_set():
-            return
-
         if isinstance(_cmds, _tp.List):
             for _ in _cmds:
+                if SIGINT_RECEIVED.is_set():
+                    return
                 __execute(_)
             return
 
@@ -346,6 +345,8 @@ def execute_command_w_logging(
         return
 
     try:
+        if SIGINT_RECEIVED.is_set():
+            return
         __execute(_cmds)
     except KeyboardInterrupt as _k:
         raise _k
@@ -357,7 +358,8 @@ def execute_command_w_logging(
 def execute_cmd(
     executor: CmdExecutor, cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
 ) -> None:
-    execute_command_w_logging(processor=executor, _cmds=cmd)
+    if not SIGINT_RECEIVED.is_set():
+        execute_command_w_logging(processor=executor, _cmds=cmd)
 
 
 class CommandPlayer:
