@@ -25,17 +25,24 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                 e.page.snack_bar.open = True
                 await e.page.update_async()
                 return
+
             await LED_BACKEND.set_playlist(
-                session_id=e.page.session_id, playlist=playlist
+                session_id=e.page.session_id, playlist=playlist  # type: ignore
             )
-            await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
-            top_view: _flt.View = e.page.views[-1]
-            if hasattr(top_view, "async_rebuild_player"):
-                await getattr(top_view, "async_rebuild_player")()
+
+            # await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
+            async def _():
+                await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
+
+            e.page.run_task(_)
+
+            # moved into change_route to guarantee same async loop
+            # top_view: _flt.View = e.page.views[-1]
+            # if hasattr(top_view, "async_rebuild_player"):
+            #     e.page.run_task(getattr(top_view, "async_rebuild_player"))
 
     async def __clear_playlist(e: _flt.ControlEvent):
         await playlist_viewer.reset()
-        await playlist_viewer.update_async()
 
     async def __on_click_save(e: _flt.ControlEvent):
         playlist = playlist_viewer.get_playlist()

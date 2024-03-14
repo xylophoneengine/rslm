@@ -1,5 +1,6 @@
 # TODO document UserControls and Control interplay
 import asyncio
+import logging as _logging
 import uuid
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Sequence, TypeVar, Union
@@ -30,6 +31,8 @@ from rslm.led_command_lib._generic_command import (
     API_CONFIG_VALID_VALUES_SECTION_ID,
 )
 from rslm.led_command_lib._serialization import ConsecutiveCommands
+
+LOGGER: _logging.Logger = _logging.getLogger(__name__)
 
 DEFAULT_GROUP_ID: str = "default_playlist_group"
 
@@ -996,7 +999,12 @@ class Playlist(flt.UserControl):
             for _ in self.track_column.controls:
                 if isinstance(_, DraggableTrack):
                     await _.update_async()
-        return await super().update_async()
+        try:
+            return await super().update_async()  # do not remove this line.
+        except AssertionError as _e:
+            LOGGER.critical("Unable to update %s.", self.__class__)
+            LOGGER.error(_e)
+            pass
 
     async def highlight_track(
         self,
@@ -1050,11 +1058,12 @@ class Playlist(flt.UserControl):
         deletes all tracks from this playlist
         """
         async with self._async_lock:
-            self.tracks = []
-            self.cmd_creator = None
-            self.track_column.controls.clear()
+            if self.tracks:
+                self.tracks = []
+                self.cmd_creator = None
+                self.track_column.controls.clear()
 
-        await self.track_column.update_async()
+                await self.track_column.update_async()
 
     def get_playlist(self) -> Union[ConsecutiveCommands, GenericCommand]:
         _playlist: ConsecutiveCommands = ConsecutiveCommands()

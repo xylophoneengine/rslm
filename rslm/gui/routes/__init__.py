@@ -1,3 +1,4 @@
+import asyncio as _asyncio
 import importlib as _importlib
 import typing as _tp
 
@@ -68,14 +69,24 @@ async def change_route(new_route: str, page: _flt.Page) -> None:
     ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = getattr(page, "ROUTE_TO_VIEWS")
     assert new_route in ROUTE_TO_VIEWS
     assert ROUTE_TO_VIEWS[new_route]
-    if ROUTE_TO_VIEWS[new_route] in page.views:
-        page.views.remove(
-            ROUTE_TO_VIEWS[new_route]
-        )  # remove wherever it is in list if at all
+    # if ROUTE_TO_VIEWS[new_route] in page.views:
+    #     page.views.remove(
+    #         ROUTE_TO_VIEWS[new_route]
+    #     )  # remove wherever it is in list if at all
+    page.views.clear()
     page.views.append(
         ROUTE_TO_VIEWS[new_route]
     )  # add it to top. top views are the one rendered
     await page.go_async(new_route)
+    # page.update()
+    await _asyncio.sleep(0.3)
+    if hasattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player"):
+        # try:
+        await getattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player")()
+        # except AssertionError:
+        #     await _asyncio.sleep(0.5)
+        #     await getattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player")()
+        page.update()
 
 
 async def register_routes(page: _flt.Page) -> None:
@@ -195,4 +206,5 @@ def create_navigation_rail(
     )
 
     rail.on_change = __on_rail_change
+
     return rail

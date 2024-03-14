@@ -1,4 +1,5 @@
 import asyncio as _asyncio
+import logging as _logging
 import uuid as _uuid
 
 import flet as _flt
@@ -6,9 +7,10 @@ import flet as _flt
 from rslm.gui.backend import LED_BACKEND
 from rslm.gui.components._playlist_viewer import Playlist as _Playlist
 
-# TODO: implement control
+LOGGER: _logging.Logger = _logging.getLogger(__name__)
 
 
+# TODO: when stop is called, GUI remains unresponsive
 class PlayerControls(_flt.UserControl):
     def __init__(self, playlist: _Playlist):
         """
@@ -87,6 +89,9 @@ class PlayerControls(_flt.UserControl):
         assert LED_BACKEND
         _progress: float = LED_BACKEND.get_progressed_time()
         _total: float = LED_BACKEND.get_cmd_delay()
+
+        if _total == 0:
+            return
 
         self.progressed_time.current.value = (
             f"{int(_progress) if _progress > 0 else '-'} s"
@@ -241,10 +246,11 @@ class PlayerControls(_flt.UserControl):
 
         return self.view
 
-    async def rebuild(self):
+    async def rebuild(self, __retries: int = 0):
         """rebuild the visual components if playlist is changed."""
-        if LED_BACKEND:
-            assert self.page
+        # LOGGER.critical("START REBUILDING, is mounted: %s", self.is_mounted.is_set())
+        if LED_BACKEND and self.page:
+            # LOGGER.critical("ACTUALLY REBUILDING")
             await self.playlist.reset()
             await self.playlist.add_cmds(
                 await LED_BACKEND.get_playlist(session_id=self.page.session_id)
@@ -252,6 +258,13 @@ class PlayerControls(_flt.UserControl):
             await self.playlist.update_async()
             await self.playlist.highlight_track(idx=await LED_BACKEND.next_track_idx())
             await self.playlist.update_async()
+        else:
+            if __retries > 5:
+                LOGGER.critical("Unable to update playlist contents.")
+                return
+            await _asyncio.sleep(0.5)
+            LOGGER.warning("Unable to update playlist contents. Now retrtying")
+            await self.rebuild(__retries + 1)
 
     def did_mount(self) -> None:
         """executed by flet framework after visual components are loaded and
