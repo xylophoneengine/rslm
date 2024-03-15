@@ -1,6 +1,7 @@
 import asyncio as _asyncio
 import logging as _logging
 import uuid as _uuid
+from concurrent.futures import ThreadPoolExecutor as _ThreadPoolExecutor
 
 import flet as _flt
 
@@ -8,6 +9,8 @@ from rslm.gui.backend import LED_BACKEND
 from rslm.gui.components._playlist_viewer import Playlist as _Playlist
 
 LOGGER: _logging.Logger = _logging.getLogger(__name__)
+
+_pool: _ThreadPoolExecutor = _ThreadPoolExecutor()
 
 
 # TODO: when stop is called, GUI remains unresponsive
@@ -20,6 +23,7 @@ class PlayerControls(_flt.UserControl):
         assert playlist and not playlist.tracks
         self._async_lock = _asyncio.Lock()
         self.is_mounted: _asyncio.Event = _asyncio.Event()
+        self.stop_in_progress = _asyncio.Event()
         self.uuid: _uuid.UUID = _uuid.uuid4()
         self.playlist: _Playlist = playlist
 
@@ -58,12 +62,26 @@ class PlayerControls(_flt.UserControl):
         ]:
             await btn.update_async()
 
+    async def __app_is_busy(self) -> None:
+        if not self.page:
+            return
+        self.page.snack_bar = _flt.SnackBar(
+            content=_flt.Text("Hardware is busy. Please wait and try again later"),
+            bgcolor="red",
+        )
+        self.page.snack_bar.open = True
+        self.page.update()
+
     async def __track_highlight_loop(self, update_delay: float = 1.5) -> None:
         """periodically checks the state of the backend player and sets state accordingly.
         is started as a coroutine by ``did_mount_async``"""
         assert LED_BACKEND
         while self.is_mounted.is_set():
-            if not LED_BACKEND.is_playing() or not self.page:
+            if (
+                not LED_BACKEND.is_playing()
+                or not self.page
+                or self.stop_in_progress.is_set()
+            ):
                 await _asyncio.sleep(delay=1.5)
                 continue
             await self.__highlight_current_track(update_delay=update_delay)
@@ -79,7 +97,11 @@ class PlayerControls(_flt.UserControl):
     async def __progress_update_loop(self, update_delay: float = 0.3) -> None:
         assert LED_BACKEND
         while self.is_mounted.is_set():
-            if not LED_BACKEND.is_playing() or not self.page:
+            if (
+                not LED_BACKEND.is_playing()
+                or not self.page
+                or self.stop_in_progress.is_set()
+            ):
                 await _asyncio.sleep(delay=2.0)
                 continue
             await self.__update_progress()
@@ -111,6 +133,8 @@ class PlayerControls(_flt.UserControl):
         await self.progress_bar.current.update_async()
 
     async def on_play_click(self, e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         assert LED_BACKEND
         assert self.page
         if LED_BACKEND.is_playing():
@@ -123,6 +147,8 @@ class PlayerControls(_flt.UserControl):
         await self.highlight_butons()
 
     async def on_pause_click(self, e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         assert LED_BACKEND
         assert self.page
         if LED_BACKEND.is_playing():
@@ -131,14 +157,30 @@ class PlayerControls(_flt.UserControl):
             await self.highlight_butons()
 
     async def on_stop_click(self, e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         assert LED_BACKEND
         assert self.page
+        self.stop_in_progress.set()
+
         await LED_BACKEND.stop(self.page.session_id)
+        await self.highlight_butons()
         await self.__highlight_current_track(update_delay=0)
         await self.__update_progress()
         await self.highlight_butons()
+        e.page.update()
+
+        async def _():
+            assert LED_BACKEND
+            await LED_BACKEND.init_leds()
+            # await LED_BACKEND.init_leds()
+            self.stop_in_progress.clear()
+
+        e.page.run_task(_)
 
     async def on_next_click(self, e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.next(self.page.session_id)
@@ -146,6 +188,8 @@ class PlayerControls(_flt.UserControl):
         await self.__update_progress()
 
     async def on_previous_click(self, e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         assert LED_BACKEND
         assert self.page
         await LED_BACKEND.previous(self.page.session_id)
@@ -153,6 +197,8 @@ class PlayerControls(_flt.UserControl):
         await self.__highlight_current_track(update_delay=0)
 
     async def on_repeat_click(self, _e: _flt.ControlEvent) -> None:
+        if self.stop_in_progress.is_set():
+            return await self.__app_is_busy()
         if LED_BACKEND:
             assert self.page
             await LED_BACKEND.toggle_repeat(self.page.session_id)
@@ -272,6 +318,8 @@ class PlayerControls(_flt.UserControl):
         self.is_mounted.set()
         super().did_mount()
 
+        assert self.page
+
         async def __load_tracks():
             assert LED_BACKEND
             for i in range(0, 10):
@@ -291,9 +339,9 @@ class PlayerControls(_flt.UserControl):
                     return
                 await _asyncio.sleep(delay=0.5)
 
-        _asyncio.create_task(__load_tracks())
-        _asyncio.create_task(self.__track_highlight_loop())
-        _asyncio.create_task(self.__progress_update_loop())
+        self.page.run_task(__load_tracks)
+        self.page.run_task(self.__track_highlight_loop)
+        self.page.run_task(self.__progress_update_loop)
 
     def will_unmount(self) -> None:
         self.is_mounted.clear()

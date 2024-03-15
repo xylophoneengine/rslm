@@ -1,3 +1,19 @@
+HARDWARE_CONFIG_SECTION: str = "HARDWARE_INFO"
+"""this constant is the section name in which the hardware configuration is stored
+take a look at the default toml file for more information
+"""
+
+API_CONFIG_SECTION_ID: str = "API"
+API_CONFIG_VALID_VALUES_SECTION_ID: str = "valid_values"
+API_CONFIG_PARAM_TYPE_ID: str = "type"
+API_CONFIG_CUSTOM_COMMANDS_SECTION_ID: str = "custom_commands"
+
+API_CONFIG_PARAM_TYPE_STRING_ID: str = "string"
+API_CONFIG_PARAM_TYPE_INT_ID: str = "integer"
+API_CONFIG_PARAM_TYPE_FLOAT_ID: str = "float"
+API_CONFIG_PARAM_TYPE_BOOL_ID: str = "bool"
+
+
 DEFAULT_HW_CONFIG_TOML: str = r"""# author: Adrian Zwenger
 # organisation: TU Darmstadt, ALSV
 # minicom --device /dev/ttyACM0 --baudrate 115200

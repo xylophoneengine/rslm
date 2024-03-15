@@ -7,6 +7,7 @@ from time import sleep as _sleep
 
 import serial as _serial
 
+from rslm._sigint_handling import SIGINT_RECEIVED
 from rslm.led_command_lib import GenericCommand as _GenericCommand
 
 _logging.getLogger(__name__).addHandler(_logging.NullHandler())
@@ -35,9 +36,12 @@ COMMS_LOGGER: CustomHandler = CustomHandler()
 
 
 class BaseHardwareSimulatorClass(_abc.ABC):
-    def __init__(self):
-        self.read_timeout: int = 5
-        self.write_timeout: int = 5
+    def __init__(
+        self,
+        config_dict: _tp.Dict[str, _tp.Any],
+    ):
+        self.read_timeout: int = config_dict["read_timeout"]
+        self.write_timeout: int = config_dict["write_timeout"]
         self.communications_logger: CustomHandler = COMMS_LOGGER
 
     @_abc.abstractmethod
@@ -88,10 +92,7 @@ class HWInterface(BaseHardwareSimulatorClass):
         # a dictionary containing the configuration
         # just pass the HARDWARE_CONFIG_SECTION section from the toml config file as a dict
     ) -> None:
-        super().__init__()
-        self.read_timeout: int = config_dict["read_timeout"]
-        self.write_timeout: int = config_dict["write_timeout"]
-
+        super().__init__(config_dict=config_dict)
         # the serial port as a string. in linux '/dev/tty*' and in windows 'COM*'
         self.port_url: str = config_dict["port"]
         # the _serial.Serial instance
@@ -235,11 +236,6 @@ class HWInterface(BaseHardwareSimulatorClass):
 
 def hw_response_simulator(hw: HWInterface, cmd_str: _GenericCommand) -> None:
     try:
-        if _LOGGER_INFO_ENABLED:
-            _LOGGER.info(
-                "finished simulating : %s",
-                str(cmd_str),
-            )
         if cmd_str.timed_out.is_set():
             return  # cmd_str
         _: str = cmd_str.get_executable_string()
@@ -247,8 +243,17 @@ def hw_response_simulator(hw: HWInterface, cmd_str: _GenericCommand) -> None:
         cmd_str.set_cmd_result(
             return_val, ignore_result_check=True
         )  # random string response and do not check result as we are simulating
-        _sleep(0.2)  # simulate hw-delay
+        if "tec status" in _:
+            _LOGGER.critical("Simulating tec status. Going to sleep for 10 s.")
+            _sleep(10)
+        else:
+            _sleep(0.2)  # simulate hw-delay
         cmd_str.set_cmd_as_executed()
+        if _LOGGER_INFO_ENABLED:
+            _LOGGER.info(
+                "finished simulating : %s",
+                str(cmd_str),
+            )
         return
     except KeyboardInterrupt as _k:
         raise _k
@@ -298,6 +303,8 @@ def execute_command(
         _hw: HWInterface, _cmds: _tp.List[_GenericCommand], _retries: int
     ) -> None:
         for cmd in _cmds:
+            if SIGINT_RECEIVED.is_set():
+                return
             success: bool = __execute_single_command(_hw, cmd, _retries)
             if not success:
                 break

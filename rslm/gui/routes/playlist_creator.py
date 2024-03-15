@@ -23,7 +23,7 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
                     content=_flt.Text("The playlist is empty."), bgcolor="red"
                 )
                 e.page.snack_bar.open = True
-                await e.page.update_async()
+                e.page.update()
                 return
 
             await LED_BACKEND.set_playlist(

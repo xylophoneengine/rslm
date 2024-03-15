@@ -1,7 +1,10 @@
 import asyncio as _asyncio
 import logging
 import typing as _tp
+from concurrent.futures import ThreadPoolExecutor as _ThreadPoolExecutor
 
+import tomllib_python311
+from rslm._default_hw_config import HARDWARE_CONFIG_SECTION
 from rslm._executor import CmdExecutor, CommandPlayer, execute_cmd
 from rslm._hw_interface import GenericHardwareSimulator, hw_response_simulator
 from rslm._sigint_handling import SIGINT_RECEIVED
@@ -17,6 +20,13 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 
 TEC_STATUS_CMD: TecStatus.__class__ = TecStatus
+TEC_STATUS_SAMPLING_TIME: float = 3.0
+# in multiples of max(serieal read timeout, serial max timeout)
+
+# TODO error state handling (self.error_state.set())
+
+
+_pool: _ThreadPoolExecutor = _ThreadPoolExecutor()
 
 
 class LedBackend:
@@ -28,7 +38,15 @@ class LedBackend:
         # configure_generic_commands(config_file=config_file)
         self.simulation_mode: bool = simulate_hardware
         self.cmd_executor: CmdExecutor = CmdExecutor(
-            hw_interface=GenericHardwareSimulator() if simulate_hardware else None,
+            hw_interface=(
+                GenericHardwareSimulator(
+                    config_dict=tomllib_python311.load(open(config_file, "rb"))[  # type: ignore
+                        HARDWARE_CONFIG_SECTION
+                    ]
+                )
+                if simulate_hardware
+                else None
+            ),
             hw_response_callable=hw_response_simulator if simulate_hardware else None,
             config_file=config_file,
         )
@@ -49,22 +67,25 @@ class LedBackend:
             return {}
         return self.__monitor_result.get_cmd_result_as_dict()
 
-    def __execute_monitoring_cmd(self) -> None:
+    async def __execute_monitoring_cmd(self) -> None:
         result_obj: GenericCommand = TEC_STATUS_CMD()
-        execute_cmd(executor=self.cmd_executor, cmd=result_obj)  # type: ignore
+        await self.execute_interrupting_cmd(result_obj)
         if not result_obj.timed_out.is_set():
             self.__monitor_result = result_obj
             return
 
-        self.error_state.set()
-        if self.cmd_player.is_playing():
-            self.cmd_player.pause()
+        # self.error_state.set()
+        # if self.cmd_player.is_playing():
+        #     self.cmd_player.pause()
 
     async def _monitoring_loop(self) -> None:
-        _t: int = int(self.cmd_executor.hw.read_timeout)
+        _t: int = int(
+            TEC_STATUS_SAMPLING_TIME
+            * max(self.cmd_executor.hw.read_timeout, self.cmd_executor.hw.write_timeout)
+        )
         await _asyncio.sleep(3)
         while True:
-            self.__execute_monitoring_cmd()
+            await self.__execute_monitoring_cmd()
             for _ in range(5):
                 await _asyncio.sleep(_t // 5)
                 if self.error_state.is_set():
@@ -117,14 +138,19 @@ class LedBackend:
         if self.session_id == session_id:
             self.cmd_player.pause()
 
+    async def init_leds(self) -> None:
+        def _():
+            LOGGER.info("Proceeding to initialize LEDs via seperate ThreadPool")
+            self._execute_cmd(cmd=InitLeds(preconstruct=True))
+
+        await _asyncio.get_event_loop().run_in_executor(_pool, _)
+
     async def stop(self, session_id: str) -> None:
         if self.error_state.is_set():
             return
         if not self.session_id == session_id:
             return
         self.cmd_player.stop()
-        execute_cmd(cmd=InitLeds(preconstruct=True), executor=self.cmd_executor)
-        # self.cmd_executor.__input_queue = Queue()
         self.cmd_executor.reset_queues()
 
     async def next(self, session_id: str) -> None:
@@ -188,13 +214,6 @@ class LedBackend:
 
         execute_cmd(cmd=cmd, executor=self.cmd_executor)
 
-        # try:
-        #     execute_cmd(cmd=cmd, executor=self.cmd_executor)
-        # except RuntimeError as e:
-        #     LOGGER.exception(e)
-        #     self.cmd_player.pause()
-        #     self.error_state.set()
-
     def _set_playlist(
         self,
         playlist: _tp.Sequence[_tp.Union[GenericCommand, ConsecutiveCommands]],
@@ -238,19 +257,31 @@ class LedBackend:
         if not self.error_state.is_set():
             return True
         self.error_state.clear()
-        self.__execute_monitoring_cmd()
+        await self.__execute_monitoring_cmd()
         return self.error_state.is_set()
 
-    async def execute_interrupting_cmd(self, cmd_str: str) -> str:
+    async def execute_interrupting_cmd(
+        self, cmd_obj: _tp.Union[str, GenericCommand]
+    ) -> str:
         assert self.cmd_executor
-        cmd: GenericCommand = create_dummy_command_from_string(cmd_str)
+        if isinstance(cmd_obj, str):
+            cmd: GenericCommand = create_dummy_command_from_string(cmd_obj)
+        else:
+            cmd = cmd_obj
         _timeout: int = max(
             int(1.7 * self.cmd_executor.hw.read_timeout),
             int(1.7 * self.cmd_executor.hw.write_timeout),
         )
-        with cmd.lock:
-            self.cmd_executor.interrupt(cmd)
-            timeout_occured: bool = not cmd.lock.wait(timeout=_timeout)
+
+        def _() -> bool:
+            # return cmd.lock.acquire(timeout=_timeout)
+            with cmd.lock:
+                self.cmd_executor.interrupt(cmd)
+                timeout_occured: bool = not cmd.lock.wait(timeout=_timeout)
+            return timeout_occured
+
+        timeout_occured = await _asyncio.get_event_loop().run_in_executor(_pool, _)
+
         return (
             "timeout occured"
             if timeout_occured

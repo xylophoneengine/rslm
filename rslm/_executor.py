@@ -5,6 +5,7 @@ from queue import Empty, Queue
 from time import perf_counter, sleep
 
 import tomllib_python311
+from rslm._default_hw_config import HARDWARE_CONFIG_SECTION
 from rslm._hw_interface import BaseHardwareSimulatorClass, HWInterface, execute_command
 from rslm._sigint_handling import SIGINT_RECEIVED
 from rslm.led_command_lib import (
@@ -14,18 +15,10 @@ from rslm.led_command_lib import (
     configure_generic_commands,
 )
 
-# from rslm.led_command_lib._command_builder import CommandBuilder
-
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
 LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
-
-
-HARDWARE_CONFIG_SECTION: str = "HARDWARE_INFO"
-"""this constant is the section name in which the hardware configuration is stored
-take a look at the default toml file for more information
-"""
 
 
 class CmdExecutor:
@@ -294,7 +287,7 @@ def execute_command_w_logging(
 
     def __execute(_cmds: _tp.Union[GenericCommand, _tp.List[GenericCommand]]):
         _timeout: int = max(
-            int(1.7 * processor.hw.read_timeout), int(1.7 * processor.hw.write_timeout)
+            int(2 * processor.hw.read_timeout), int(2 * processor.hw.write_timeout)
         )
         if timeout_override is not None:
             _timeout = timeout_override
@@ -315,8 +308,16 @@ def execute_command_w_logging(
         if not processor.is_running():
             raise RuntimeError("CommandExecutor is not running.")
 
+        # TODO: what if the following happens:
+        """
+            cmd is put in queue
+            tec status (takes 20 seconds) is called
+            this cmd will timeout
+            error state is assumed altough no error is there
+        """
         with _cmds.lock:
             # processor.__input_queue.put(_cmds)
+            LOGGER.info("Command '%s' added to execution queue", str(_cmds))
             processor.queue(_cmds)
             timeout_occured: bool = not _cmds.lock.wait(timeout=_timeout)
 
@@ -416,6 +417,8 @@ class CommandPlayer:
         self.__paused: bool = False
         """stores true if the player is currently paused"""
 
+        self.__stop_event: threading.Event = threading.Event()
+
         self.prev_results: _tp.Optional[
             _tp.Union[GenericCommand, _tp.List[GenericCommand]]
         ] = None
@@ -424,26 +427,19 @@ class CommandPlayer:
         def __check_if_execution_failed(
             _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
         ) -> bool:
-            def __single_success(_cmd: GenericCommand) -> None:
-                try:
-                    assert _cmd.execution_successful()
-                except AssertionError as e:
-                    # TODO implement error handling
-                    raise e
-
-            def __multiple_successes(
-                _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
-            ) -> None:
+            try:
                 if isinstance(_cmd, GenericCommand):
-                    __single_success(_cmd)
+                    assert (
+                        _cmd.execution_successful()
+                    ), f"Execution of '{str(_cmd)}' unsuccessful"
                 elif isinstance(_cmd, _tp.List):
                     for _ in _cmd:
-                        __multiple_successes(_)
+                        if __check_if_execution_failed(_):
+                            return True
                 else:
-                    raise AssertionError()
-
-            try:
-                __multiple_successes(_cmd)
+                    raise TypeError()
+            except AssertionError:
+                return True
             except Exception as e:
                 LOGGER.exception(e)
                 return True
@@ -453,15 +449,33 @@ class CommandPlayer:
             _player: CmdExecutor,
             _cmd: _tp.Union[GenericCommand, _tp.List[GenericCommand]],
         ) -> bool:
-            cmd_copy = cmd_carbon_copy(
+
+            def __recursive_execute(
+                _c: _tp.Union[GenericCommand, _tp.List[GenericCommand]]
+            ):
+                if isinstance(_c, list):
+                    for _ in _c:
+                        __recursive_execute(_)
+                    return
+
+                assert isinstance(_c, GenericCommand)
+                if self.__stop_event.is_set():
+                    return False
+                execute_command_w_logging(processor=_player, _cmds=_c)
+
+            cmd_copy: _tp.Union[
+                GenericCommand, _tp.List[GenericCommand]
+            ] = cmd_carbon_copy(
                 _cmd
-            )  # reset object if it was already previously executed
+            )  # type: ignore # reset object if it was already previously executed
             try:
-                execute_command_w_logging(processor=_player, _cmds=cmd_copy)  # type: ignore
+                __recursive_execute(cmd_copy)
             except RuntimeError as e:
                 LOGGER.exception(e)
                 self.pause()
             self.prev_results = cmd_copy  # type: ignore
+            if self.__stop_event.is_set():
+                return False
             return __check_if_execution_failed(_cmd=cmd_copy)  # type: ignore
 
         if self.next_track is None:
@@ -502,6 +516,7 @@ class CommandPlayer:
         self.timer.start()
 
     def play(self) -> None:
+        self.__stop_event.clear()
         if not self.playlist:
             self.stop()
             return
@@ -543,6 +558,7 @@ class CommandPlayer:
             self.__playing = True
             self.__paused = False
             self.__start_timer(self.__delay_override[-1])
+            self.__stop_event.clear()
         else:  # player is running
             self.__playing = False
             self.__paused = True
@@ -561,6 +577,8 @@ class CommandPlayer:
         if self.timer:
             self.timer.cancel()
             self.timer = None
+        self.__stop_event.set()
+        LOGGER.critical("Stop Event received.")
         self.__playing = False
         self.__paused = False
         self.next_track = None if not self.playlist else self.playlist[0]

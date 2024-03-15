@@ -98,6 +98,7 @@ class _Terminal(_flt.UserControl):
     def did_mount(self):
         self.is_mounted.set()
         assert LED_BACKEND
+        assert self.page
 
         def add_message(msg: str) -> None:
             global MSG_PERSIST
@@ -109,7 +110,8 @@ class _Terminal(_flt.UserControl):
             return
 
         LED_BACKEND.cmd_executor.set_log_handler_callable(add_message)
-        _asyncio.create_task(self.__update_loop())
+        # _asyncio.create_task(self.__update_loop())
+        self.page.run_task(self.__update_loop)
         return super().did_mount()
 
     def will_unmount(self):

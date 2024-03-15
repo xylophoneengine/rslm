@@ -1,9 +1,11 @@
-<?xml version="1.0" ?>
+<?xml version="1.0"?>
 <LedCommandPlaylist>
-   <ConsecutiveCommands name="Initialise all devices" delay_seconds="5">
-      <description>This macro initializes the LEDs by initialising the TEC controllers, starting them and turning all LED outputs off.</description>
+   <ConsecutiveCommands name="Initialise all devices" delay_seconds="0">
+      <description>This macro initializes the LEDs by initialising the TEC controllers, starting
+         them and turning all LED outputs off.</description>
       <ConsecutiveCommands name="Initialise TEC devices" delay_seconds="0">
-         <description>This macro initializes the hardware by setting the target temperaturte for all TEC devices to the passed value (default is 45 Celsius).</description>
+         <description>This macro initializes the hardware by setting the target temperaturte for all
+            TEC devices to the passed value (default is 45 Celsius).</description>
          <LedCommand module="rslm.led_command_lib.tec" type="TecTemp" delayInSeconds="0">
             <board type="integer">1</board>
             <ch type="string">1</ch>

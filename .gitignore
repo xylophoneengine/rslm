@@ -13,6 +13,7 @@ rslm_old/**
 **/*.png
 **/*.pdf
 **/*minicom*.cap
+**/*.log
 
 # specific files
 arbeitszeit.txt

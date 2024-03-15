@@ -2,10 +2,11 @@ import argparse
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 
-DEFAULT_CONFIG_PATH: str = "./config.toml"
-
+DEFAULT_CONFIG_PATH: str = "./hw_config.toml"
+DEFAULT_LOG_FILE: str = "rslm"
 file = Path(__file__).resolve()
 parent = file.parent
 sys.path.append(str(parent.parent))
@@ -70,6 +71,12 @@ def main():
     logging.basicConfig(level=getattr(logging, args.debug))
     logging.getLogger("flet_core").setLevel(logging.CRITICAL)
     logging.getLogger("flet_runtime").setLevel(logging.CRITICAL)
+
+    _ = logging.FileHandler(DEFAULT_LOG_FILE + str(time.time()) + ".log")
+    _.setFormatter(
+        logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    )
+    logging.getLogger().addHandler(_)
 
     if args.createconfig:
         with open(os.path.join(os.getcwd(), args.config_file), "w") as f:

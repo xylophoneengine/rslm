@@ -11,22 +11,21 @@ from os.path import abspath, isfile
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 import tomllib_python311 as tomllib
+from rslm._default_hw_config import (
+    API_CONFIG_CUSTOM_COMMANDS_SECTION_ID,
+    API_CONFIG_PARAM_TYPE_BOOL_ID,
+    API_CONFIG_PARAM_TYPE_FLOAT_ID,
+    API_CONFIG_PARAM_TYPE_ID,
+    API_CONFIG_PARAM_TYPE_INT_ID,
+    API_CONFIG_PARAM_TYPE_STRING_ID,
+    API_CONFIG_SECTION_ID,
+    API_CONFIG_VALID_VALUES_SECTION_ID,
+)
 
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
 LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
-
-
-API_CONFIG_SECTION_ID: str = "API"
-API_CONFIG_VALID_VALUES_SECTION_ID: str = "valid_values"
-API_CONFIG_PARAM_TYPE_ID: str = "type"
-API_CONFIG_CUSTOM_COMMANDS_SECTION_ID: str = "custom_commands"
-
-API_CONFIG_PARAM_TYPE_STRING_ID: str = "string"
-API_CONFIG_PARAM_TYPE_INT_ID: str = "integer"
-API_CONFIG_PARAM_TYPE_FLOAT_ID: str = "float"
-API_CONFIG_PARAM_TYPE_BOOL_ID: str = "bool"
 
 
 def _make_getter(attr):

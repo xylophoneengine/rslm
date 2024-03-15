@@ -52,7 +52,7 @@ class InitTec(_MacroBaseClass):
 
         for board_id in range(min(board_bounds), max(board_bounds) + 1):
             for ch_id in channels:
-                _cmd: _tec.TecTemp = cmd.__class__()
+                _cmd: _tec.TecTemp = cmd.__class__()  # type: ignore
                 _cmd.ch = ch_id
                 _cmd.board = board_id
                 _cmd.delay_seconds = 0
