@@ -980,6 +980,9 @@ class Playlist(flt.UserControl):
         #     if self.page.floating_action_button.data == self.uuid:
         # self.page.floating_action_button = None
         GlobalResizeHandler.remove_resize_handler(event_id=self.uuid)
+        self.tracks.clear()
+        self.cmd_creator = None
+        self.track_column.controls.clear()
         return super().will_unmount()
 
     # def did_mount(self) -> None:

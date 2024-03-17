@@ -1,4 +1,4 @@
-import asyncio as _asyncio
+# import asyncio as _asyncio
 import importlib as _importlib
 import typing as _tp
 
@@ -17,14 +17,13 @@ UPLOAD_DIR: str = "./.uploads"
     Please make sure that the strings are unique.
 """
 APP_ROOT_ROUTE: str = "/"
-__ROOT_ROUTE: str = APP_ROOT_ROUTE
-__MONITOR_ROUTE: str = APP_ROOT_ROUTE + "/monitor"
-__PLAYLIST_CREATOR_ROUTE: str = APP_ROOT_ROUTE + "/playlist_creator"
+__MONITOR_ROUTE: str = APP_ROOT_ROUTE + "monitor"
+__PLAYLIST_CREATOR_ROUTE: str = APP_ROOT_ROUTE + "playlist_creator"
 
 
 # MAP ROUTES TO THEIR PYTHON MODULE
 ALL_ROUTES: _tp.Dict[str, str] = {
-    __ROOT_ROUTE: "rslm.gui.routes.root",
+    APP_ROOT_ROUTE: "rslm.gui.routes.root",
     __MONITOR_ROUTE: "rslm.gui.routes.monitor",
     __PLAYLIST_CREATOR_ROUTE: "rslm.gui.routes.playlist_creator",
 }
@@ -58,7 +57,7 @@ DEFAULT_ICON = _icons.ERROR_OUTLINE
 
 # Map which icon to use for each destination
 ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
-    __ROOT_ROUTE: _icons.MAPS_HOME_WORK_OUTLINED,
+    APP_ROOT_ROUTE: _icons.MAPS_HOME_WORK_OUTLINED,
     __MONITOR_ROUTE: _icons.TERMINAL_OUTLINED,
     __PLAYLIST_CREATOR_ROUTE: _icons.EDIT_OUTLINED,
 }
@@ -69,24 +68,29 @@ async def change_route(new_route: str, page: _flt.Page) -> None:
     ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = getattr(page, "ROUTE_TO_VIEWS")
     assert new_route in ROUTE_TO_VIEWS
     assert ROUTE_TO_VIEWS[new_route]
-    # if ROUTE_TO_VIEWS[new_route] in page.views:
-    #     page.views.remove(
-    #         ROUTE_TO_VIEWS[new_route]
-    #     )  # remove wherever it is in list if at all
     page.views.clear()
     page.views.append(
         ROUTE_TO_VIEWS[new_route]
     )  # add it to top. top views are the one rendered
     await page.go_async(new_route)
-    # page.update()
-    await _asyncio.sleep(0.3)
+    # await _asyncio.sleep(0.3)
     if hasattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player"):
-        # try:
+        # rebuild any playlist player elements if they are registered in the view
         await getattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player")()
-        # except AssertionError:
-        #     await _asyncio.sleep(0.5)
-        #     await getattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player")()
-        page.update()
+    try:
+        # update selected navigationrail target if it exists.
+        assert isinstance(
+            ROUTE_TO_VIEWS[new_route].controls[0].controls[0], _flt.NavigationRail
+        )
+        ROUTE_TO_VIEWS[new_route].controls[0].controls[0].selected_index = list(  # type: ignore
+            ROUTE_TO_VIEWS
+        ).index(
+            new_route
+        )
+    except (IndexError, AssertionError, ValueError, KeyError):
+        pass
+
+    page.update()
 
 
 async def register_routes(page: _flt.Page) -> None:
@@ -98,12 +102,20 @@ async def register_routes(page: _flt.Page) -> None:
             module, "create_view"
         ), "Page views must implement the'create_view' method."
         view: _flt.View = module.create_view(page, route)
-        assert view.controls and isinstance(view.controls[0], _flt.Row)
+        assert (
+            view.controls and len(view.controls) == 1
+        ), "Views need to contain exactly one control"
+        assert isinstance(
+            view.controls[0], _flt.Row
+        ), f"Expecting that views contain a Row. But got: {type(view.controls[0])}"
         if rail not in view.controls[0].controls:
+            # adding a the navigation rail to the left side of the view
             view.controls[0].controls.insert(0, rail)
+        # registering view globally
         ROUTE_TO_VIEWS[route] = view
 
-    page.views.extend(ROUTE_TO_VIEWS.values())
+    # page.views.extend(ROUTE_TO_VIEWS.values())
+    page.views.insert(0, ROUTE_TO_VIEWS[APP_ROOT_ROUTE])
     setattr(page, "ROUTE_TO_VIEWS", ROUTE_TO_VIEWS)
     await change_route(APP_ROOT_ROUTE, page)
 
@@ -186,7 +198,7 @@ def create_navigation_rail(
         destination: _NavigationRailDestination = _NavigationRailDestination(
             icon=icon,
             selected_icon=icon,
-            label="",
+            # label=route,
         )
         ROUTE_NAVIGATIONRAIL_DESTINATIONS[destination] = route
         destinations.append(destination)

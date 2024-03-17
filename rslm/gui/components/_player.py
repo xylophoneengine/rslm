@@ -94,7 +94,7 @@ class PlayerControls(_flt.UserControl):
         await self.playlist.update_async()
         await _asyncio.sleep(delay=update_delay)
 
-    async def __progress_update_loop(self, update_delay: float = 0.3) -> None:
+    async def __progress_update_loop(self, update_delay: float = 0.5) -> None:
         assert LED_BACKEND
         while self.is_mounted.is_set():
             if (
@@ -112,15 +112,19 @@ class PlayerControls(_flt.UserControl):
         _progress: float = LED_BACKEND.get_progressed_time()
         _total: float = LED_BACKEND.get_cmd_delay()
 
-        if _total == 0:
-            return
-
         self.progressed_time.current.value = (
             f"{int(_progress) if _progress > 0 else '-'} s"
         )
-        self.total_time.current.value = f"{_total if _total > 0 else '-'} s"
+        if _progress >= _total and LED_BACKEND.is_playing():
+            self.total_time.current.value = "executing ..."
+        else:
+            self.total_time.current.value = f"{_total if _total > 0 else '-'} s"
+
         await self.total_time.current.update_async()
         await self.progressed_time.current.update_async()
+
+        if _total == 0:
+            return
 
         if _progress < 0 or _total < 0:
             self.progress_bar.current.value = 0.0
