@@ -63,34 +63,48 @@ ROUTE_NAVIGATIONRAIL_DESTINATION_ICONS: _tp.Dict[str, str] = {
 }
 
 
-async def change_route(new_route: str, page: _flt.Page) -> None:
-    assert hasattr(page, "ROUTE_TO_VIEWS")
-    ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = getattr(page, "ROUTE_TO_VIEWS")
-    assert new_route in ROUTE_TO_VIEWS
-    assert ROUTE_TO_VIEWS[new_route]
-    page.views.clear()
-    page.views.append(
-        ROUTE_TO_VIEWS[new_route]
+async def change_route(
+    e: _tp.Optional[_flt.RouteChangeEvent] = None,
+    new_route: _tp.Optional[str] = None,
+    page: _tp.Optional[_flt.Page] = None,
+) -> None:
+    if e:
+        _new_route = e.route
+        _page: _flt.Page = e.page
+    else:
+        assert (
+            new_route and page
+        ), "when changing route manually, a route (str) and the flet.Page needs to be passed"
+        _new_route: str = new_route
+        _page: _flt.Page = page
+
+    assert hasattr(_page, "ROUTE_TO_VIEWS")
+    ROUTE_TO_VIEWS: _tp.Dict[str, _flt.View] = getattr(_page, "ROUTE_TO_VIEWS")
+    assert _new_route in ROUTE_TO_VIEWS
+    assert ROUTE_TO_VIEWS[_new_route]
+    _page.views.clear()
+    _page.views.append(
+        ROUTE_TO_VIEWS[_new_route]
     )  # add it to top. top views are the one rendered
-    await page.go_async(new_route)
+    await _page.go_async(_new_route)
     # await _asyncio.sleep(0.3)
-    if hasattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player"):
+    if hasattr(ROUTE_TO_VIEWS[_new_route], "async_rebuild_player"):
         # rebuild any playlist player elements if they are registered in the view
-        await getattr(ROUTE_TO_VIEWS[new_route], "async_rebuild_player")()
+        await getattr(ROUTE_TO_VIEWS[_new_route], "async_rebuild_player")()
     try:
         # update selected navigationrail target if it exists.
         assert isinstance(
-            ROUTE_TO_VIEWS[new_route].controls[0].controls[0], _flt.NavigationRail
+            ROUTE_TO_VIEWS[_new_route].controls[0].controls[0], _flt.NavigationRail
         )
-        ROUTE_TO_VIEWS[new_route].controls[0].controls[0].selected_index = list(  # type: ignore
+        ROUTE_TO_VIEWS[_new_route].controls[0].controls[0].selected_index = list(  # type: ignore
             ROUTE_TO_VIEWS
         ).index(
-            new_route
+            _new_route
         )
     except (IndexError, AssertionError, ValueError, KeyError):
         pass
 
-    page.update()
+    _page.update()
 
 
 async def register_routes(page: _flt.Page) -> None:
@@ -114,10 +128,8 @@ async def register_routes(page: _flt.Page) -> None:
         # registering view globally
         ROUTE_TO_VIEWS[route] = view
 
-    # page.views.extend(ROUTE_TO_VIEWS.values())
     page.views.insert(0, ROUTE_TO_VIEWS[APP_ROOT_ROUTE])
     setattr(page, "ROUTE_TO_VIEWS", ROUTE_TO_VIEWS)
-    await change_route(APP_ROOT_ROUTE, page)
 
 
 async def exit_view(e: _tp.Union[_flt.ViewPopEvent, _flt.ControlEvent]) -> None:
@@ -153,15 +165,8 @@ async def __on_rail_change(e: _flt.ControlEvent) -> None:
     selected_destination: _flt.NavigationRailDestination = e.control.destinations[
         e.control.selected_index
     ]
-    await change_route(ROUTE_NAVIGATIONRAIL_DESTINATIONS[selected_destination], e.page)
 
-    # e.control.selected_index = None
-    """
-        TODO: fix on flet version bump
-        Normally when using a NavigationRail the selected icon is changed and recolored.
-        However, in version flet==0.14.0 there seems to be a bug where coloring is sticky and
-        does not always correspond to the actually selected route.
-    """
+    await e.page.go_async(ROUTE_NAVIGATIONRAIL_DESTINATIONS[selected_destination])
     await __GlobalResizeHandler.global_resize_handler(e)
     return await e.page.update_async()
 

@@ -109,12 +109,10 @@ class PlayerControls(_flt.UserControl):
 
     async def __update_progress(self) -> None:
         assert LED_BACKEND
-        _progress: float = LED_BACKEND.get_progressed_time()
-        _total: float = LED_BACKEND.get_cmd_delay()
+        _progress: int = int(LED_BACKEND.get_progressed_time())
+        _total: int = int(LED_BACKEND.get_cmd_delay())
 
-        self.progressed_time.current.value = (
-            f"{int(_progress) if _progress > 0 else '-'} s"
-        )
+        self.progressed_time.current.value = f"{_progress if _progress > 0 else '-'} s"
         if _progress >= _total and LED_BACKEND.is_playing():
             self.total_time.current.value = "executing ..."
         else:

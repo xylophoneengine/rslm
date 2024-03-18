@@ -32,7 +32,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
 
             # await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
             async def _():
-                await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
+                # await ROUTES.change_route(new_route=ROUTES.APP_ROOT_ROUTE, page=e.page)
+                await e.page.go_async(ROUTES.APP_ROOT_ROUTE)
 
             e.page.run_task(_)
 

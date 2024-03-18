@@ -15,7 +15,13 @@ import rslm.gui.backend as BACKEND
 import rslm.gui.rest_api as rest_api
 import rslm.gui.routes as routes
 from rslm._sigint_handling import register as _register_sigint_handler
-from rslm.gui.routes import UPLOAD_DIR, exit_view, register_routes
+from rslm.gui.routes import (
+    APP_ROOT_ROUTE,
+    UPLOAD_DIR,
+    change_route,
+    exit_view,
+    register_routes,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -24,6 +30,8 @@ SECRET_KEY: str = str(uuid.uuid4())
 
 async def build_app(page: flt.Page) -> None:
     await register_routes(page)
+    page.on_route_change = change_route
+    await page.go_async(APP_ROOT_ROUTE)
 
 
 async def configure_flet_app(flt_page: _tp.Union[flt.Page, flt.ControlEvent]) -> None:
@@ -135,28 +143,8 @@ def start_gui_as_standalone(
         loop.run_until_complete(
             future=flt.app_async(target=__main, upload_dir=UPLOAD_DIR)  # type: ignore
         )
-        # flt.app(target=__main, upload_dir=UPLOAD_DIR)
         if BACKEND.LED_BACKEND:
             BACKEND.kill_backend()
-    except TypeError as e:
-        """TODO: bump Python version to 3.9+
-        flet v0.21.0 and higher require Python 3.9+
-        versions: v0.21.0 and v0.21.1 seem to work fine as long as the Runtime Error:
-            '
-            flet_runtime/flet_socket_server.py", line 188, in close
-                self.__executor.shutdown(wait=False, cancel_futures=True)
-            TypeError: shutdown() got an unexpected keyword argument 'cancel_futures'
-            '
-        is ignored when closing the app
-        """
-        if BACKEND.LED_BACKEND:
-            BACKEND.kill_backend()
-        if (
-            "shutdown() got an unexpected keyword argument 'cancel_futures'"
-            not in e.args[0]
-        ):
-            LOGGER.exception(e)
-        sys.exit(-1)
     except KeyboardInterrupt:
         print("Received KeyboardInterrupt. Now shutting down.")
         if BACKEND.LED_BACKEND:
