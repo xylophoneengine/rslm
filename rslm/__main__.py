@@ -21,8 +21,8 @@ def main():
         "--debug",
         type=str,
         required=False,
-        choices=["INFO", "DEBUG", "WARNING", "ERROR", "CRITICAL"],
-        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        default="DEBUG",
         help="Set the logging level.",
     )
 

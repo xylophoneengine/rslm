@@ -4,6 +4,9 @@ import sys
 from time import sleep
 from typing import Iterable, List, Type
 
+import tomllib_python311
+from rslm._default_hw_config import HARDWARE_CONFIG_SECTION
+
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 logging.basicConfig(level=logging.INFO)
 
@@ -86,7 +89,11 @@ def main(executor: CmdExecutor):
 
 if __name__ == "__main__":
     executor = CmdExecutor(
-        hw_interface=GenericHardwareSimulator() if SIMULATE_ONLY else None,
+        hw_interface=GenericHardwareSimulator(
+            config_dict=tomllib_python311.load(open("./hw_config.toml", "rb"))[  # type: ignore
+                HARDWARE_CONFIG_SECTION
+            ]
+        ) if SIMULATE_ONLY else None,
         hw_response_callable=hw_response_simulator if SIMULATE_ONLY else None,
         config_file="./hw_config.toml",
     )

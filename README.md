@@ -36,6 +36,16 @@ RSLM includes a command-line utility that allows you to run the RSLM program in 
    pip install -r requirements.txt
    ```
 
+If on Linux and the following error occurs:
+```sh
+   flet-0.21.2/flet/flet: error while loading shared libraries: libmpv.so.1: cannot open shared object file: No such file or directory
+```
+make sure that libmpv is installed and symlink the executable:
+```sh
+   sudo apt install libmpv2 libmpv-dev
+   sudo ln -s /usr/lib/x86_64-linux-gnu/libmpv.so.2 /usr/lib/x86_64-linux-gnu/libmpv.so.1
+```
+
 ## Usage
 
 To use the RSLM Command-Line Utility, run the `rslm` module with the desired command-line options.

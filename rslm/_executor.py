@@ -20,6 +20,10 @@ LOGGER = logging.getLogger(__name__)
 LOGGER_DEBUG_ENABLED: bool = LOGGER.isEnabledFor(logging.DEBUG)
 LOGGER_INFO_ENABLED: bool = LOGGER.isEnabledFor(logging.INFO)
 
+# It has shown that when using the HW this driver outpaces the capabilities of the HW-controller
+# this flag sets an execution delay in seconds after each command
+EXECUTION_DELAY: float = 0.05
+
 
 class CmdExecutor:
     """The ```CmdExecutor``` handles the execution of ```GenericCommands``` on the LED hardware.
@@ -157,6 +161,7 @@ class CmdExecutor:
                 )
                 if isinstance(cmd, GenericCommand) or isinstance(cmd, _tp.List):
                     self.__execute_commands(cmd)
+                    sleep(EXECUTION_DELAY)
                 else:
                     LOGGER.critical(
                         "Only GenericCommands and _tp.List[GenericCommand] are supported. Instead %s was received.",

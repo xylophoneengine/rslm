@@ -184,6 +184,13 @@ class HWInterface(BaseHardwareSimulatorClass):
             answer: str = self.port.read_until(
                 bytes(self.msg_terminator, self.encoding)
             ).decode(self.encoding)
+            _LOGGER.info(
+                """
+        Executed Command: '%s'
+        Hardware returned: '%s'""",
+                str(cmd),
+                answer
+            )
             self.communications_logger.log(answer)
             return answer
 
