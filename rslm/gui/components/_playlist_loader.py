@@ -56,20 +56,25 @@ class PlaylistPicker(_flt.UserControl):
 
         except FileNotFoundError:
             e.page.snack_bar = _flt.SnackBar(
-                content=_flt.Text("Upload failed. Please try again."), bgcolor="red"
+                content=_flt.Text(
+                    selectable=True, value="Upload failed. Please try again."
+                ),
+                bgcolor="red",
             )
             e.page.snack_bar.open = True
             await e.page.update_async()
         except AssertionError:
             e.page.snack_bar = _flt.SnackBar(
-                content=_flt.Text("Invalid XML content."), bgcolor="red"
+                content=_flt.Text(selectable=True, value="Invalid XML content."),
+                bgcolor="red",
             )
             e.page.snack_bar.open = True
             await e.page.update_async()
         except Exception as _:
             LOGGER.exception(_)
             e.page.snack_bar = _flt.SnackBar(
-                content=_flt.Text("Something went wrong...."), bgcolor="red"
+                content=_flt.Text(selectable=True, value="Something went wrong...."),
+                bgcolor="red",
             )
             e.page.snack_bar.open = True
             await e.page.update_async()

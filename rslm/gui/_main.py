@@ -3,6 +3,7 @@ import logging
 import sys
 import typing as _tp
 import uuid
+from importlib.metadata import version as _get_pkg_version
 from typing import Optional
 
 import flet as flt
@@ -21,6 +22,14 @@ from rslm.gui.routes import (
     change_route,
     exit_view,
     register_routes,
+)
+
+REQUIRED_FLET_VERSION: str = "0.22.0"
+
+assert _get_pkg_version("flet") == REQUIRED_FLET_VERSION, (
+    f"RSLM requires flet=={REQUIRED_FLET_VERSION} as a dependency."
+    + "Please install it with the following command:\n\t"
+    + f"'pip install --force-reinstall -v flet=={REQUIRED_FLET_VERSION}'"
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -83,7 +92,8 @@ async def _aquire_backend(page: flt.Page) -> bool:
         flt.Column(
             [
                 flt.Text(
-                    "Unable to connect to the backend as it is being used by somebody else. Try again?"
+                    "Unable to connect to the backend as it is being used by somebody else. Try again?",
+                    selectable=True,
                 ),
                 flt.ElevatedButton(text="Yes", on_click=__retry),
             ],
@@ -116,6 +126,9 @@ async def init_backend(page: flt.Page) -> None:
         flt.ProgressRing(),
         # flet bug? if not added at the same time second element will not be rendered
     )
+    await asyncio.sleep(
+        2
+    )  # flet bug? when not waiting on linux, page content is not rendered during init
     page.run_task(BACKEND.initialize_hardware)
     if page.controls:
         page.controls.clear()

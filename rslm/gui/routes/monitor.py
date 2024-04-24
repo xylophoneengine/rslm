@@ -37,7 +37,9 @@ class _SubmitCmd(_flt.UserControl):
     def build(self) -> _flt.Control:
         input_field: _flt.TextField = _flt.TextField(label="Command")
         self.txt_field.current = input_field
-        self.output.current = _flt.Text()
+        self.output.current = _flt.Text(
+            selectable=True,
+        )
         submit_btn: _flt.FilledButton = _flt.FilledButton(
             "Execute", on_click=self.__execute
         )
@@ -60,7 +62,10 @@ class _SubmitCmd(_flt.UserControl):
 
         if not getattr(e.page, "expert_mode"):
             dlg = _flt.AlertDialog(
-                title=_flt.Text("Enable Expert Mode to execute commands directly.")
+                title=_flt.Text(
+                    selectable=True,
+                    value="Enable Expert Mode to execute commands directly.",
+                )
             )
             dlg.open = True
             e.page.dialog = dlg
@@ -69,7 +74,9 @@ class _SubmitCmd(_flt.UserControl):
         time: str = _time.ctime()
         cmd_str: _tp.Optional[str] = self.txt_field.current.value
         if not cmd_str:
-            dlg = _flt.AlertDialog(title=_flt.Text("No command entered."))
+            dlg = _flt.AlertDialog(
+                title=_flt.Text(selectable=True, value="No command entered.")
+            )
             dlg.open = True
             e.page.dialog = dlg
             return await e.page.update_async()
@@ -91,7 +98,7 @@ class _Terminal(_flt.UserControl):
             scroll=_flt.ScrollMode.ADAPTIVE,
             alignment=_flt.MainAxisAlignment.START,
             auto_scroll=True,
-            controls=[_flt.Text(_) for _ in MSG_PERSIST.get()],
+            controls=[_flt.Text(selectable=True, value=_) for _ in MSG_PERSIST.get()],
         )
         return self.view
 
@@ -106,7 +113,7 @@ class _Terminal(_flt.UserControl):
                 MSG_PERSIST.pop(0)
                 self.view.controls.pop(0)
             MSG_PERSIST.add(msg)
-            self.view.controls.append(_flt.Text(msg))
+            self.view.controls.append(_flt.Text(selectable=True, value=msg))
             return
 
         LED_BACKEND.cmd_executor.set_log_handler_callable(add_message)

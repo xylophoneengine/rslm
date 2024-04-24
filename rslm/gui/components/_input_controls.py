@@ -349,7 +349,7 @@ class IntegerInput(CustomFletControl):
         view = flt.Tooltip(message=self.tooltip, content=view)
         if self.description:
             view = flt.Column(
-                controls=[flt.Text(self.description), view],
+                controls=[flt.Text(selectable=True, value=self.description), view],
                 alignment=flt.MainAxisAlignment.CENTER,
                 # expand=True,
                 # wrap=True,
@@ -599,7 +599,9 @@ class FloatInput(CustomFletControl):
 
         view = flt.Tooltip(message=self.tooltip, content=view)
         if self.description:
-            view = flt.Column(controls=[flt.Text(self.description), view])
+            view = flt.Column(
+                controls=[flt.Text(selectable=True, value=self.description), view]
+            )
 
         self.view = flt.Container(
             expand=True,
@@ -727,7 +729,9 @@ class BoolInput(CustomFletControl):
         view = flt.Tooltip(message=self.tooltip, content=view)
 
         if self.description:
-            view = flt.Row(controls=[flt.Text(self.description), view])
+            view = flt.Row(
+                controls=[flt.Text(selectable=True, value=self.description), view]
+            )
 
         self.view = flt.Container(
             expand=True,
@@ -881,7 +885,7 @@ class StringInput(CustomFletControl):
 
         if self.description:
             view = flt.Column(
-                controls=[flt.Text(self.description), view],
+                controls=[flt.Text(selectable=True, value=self.description), view],
                 expand=True,
             )
 

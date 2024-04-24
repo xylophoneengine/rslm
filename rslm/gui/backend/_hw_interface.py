@@ -37,12 +37,13 @@ class LedBackend:
     ) -> None:
         # configure_generic_commands(config_file=config_file)
         self.simulation_mode: bool = simulate_hardware
+        self.hw_config: _tp.Dict[str, _tp.Any] = tomllib_python311.load(
+            open(config_file, "rb")
+        )
         self.cmd_executor: CmdExecutor = CmdExecutor(
             hw_interface=(
                 GenericHardwareSimulator(
-                    config_dict=tomllib_python311.load(open(config_file, "rb"))[  # type: ignore
-                        HARDWARE_CONFIG_SECTION
-                    ]
+                    config_dict=self.hw_config[HARDWARE_CONFIG_SECTION]
                 )
                 if simulate_hardware
                 else None
@@ -56,22 +57,22 @@ class LedBackend:
             cmds=[], executor=self.cmd_executor
         )
 
-        self.__monitor_result: _tp.Optional[GenericCommand] = None
+        self.monitor_result: _tp.Optional[TecStatus] = None
 
         self.error_state: _asyncio.Event = _asyncio.Event()
 
         _asyncio.get_event_loop().create_task(self._monitoring_loop())
 
     def get_monitoring_result(self) -> _tp.Optional[_tp.Dict[str, _tp.Any]]:
-        if not self.__monitor_result:
+        if not self.monitor_result:
             return {}
-        return self.__monitor_result.get_cmd_result_as_dict()
+        return self.monitor_result.get_cmd_result_as_dict()
 
     async def __execute_monitoring_cmd(self) -> None:
         result_obj: GenericCommand = TEC_STATUS_CMD()
         await self.execute_interrupting_cmd(result_obj)
         if not result_obj.timed_out.is_set():
-            self.__monitor_result = result_obj
+            self.monitor_result = result_obj
             return
 
         # self.error_state.set()

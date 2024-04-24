@@ -23,7 +23,7 @@ class PlayerControls(_flt.UserControl):
         assert playlist and not playlist.tracks
         self._async_lock = _asyncio.Lock()
         self.is_mounted: _asyncio.Event = _asyncio.Event()
-        self.stop_in_progress = _asyncio.Event()
+        self.stop_in_progress: _asyncio.Event = _asyncio.Event()
         self.uuid: _uuid.UUID = _uuid.uuid4()
         self.playlist: _Playlist = playlist
 
@@ -66,7 +66,10 @@ class PlayerControls(_flt.UserControl):
         if not self.page:
             return
         self.page.snack_bar = _flt.SnackBar(
-            content=_flt.Text("Hardware is busy. Please wait and try again later"),
+            content=_flt.Text(
+                "Hardware is busy. Please wait and try again later",
+                selectable=True,
+            ),
             bgcolor="red",
         )
         self.page.snack_bar.open = True
@@ -217,10 +220,18 @@ class PlayerControls(_flt.UserControl):
                     value=f"{_r if _r > 0 else '-'} s",
                     ref=self.progressed_time,
                     size=12,
+                    selectable=True,
                 ),
-                _flt.Text(" : ", size=12),
                 _flt.Text(
-                    f"{LED_BACKEND.get_cmd_delay()} s", ref=self.total_time, size=12
+                    " : ",
+                    size=12,
+                    selectable=True,
+                ),
+                _flt.Text(
+                    f"{LED_BACKEND.get_cmd_delay()} s",
+                    ref=self.total_time,
+                    size=12,
+                    selectable=True,
                 ),
             ]
         )

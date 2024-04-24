@@ -86,7 +86,8 @@ DEFAULT_HW_CONFIG_TOML: str = r"""# author: Adrian Zwenger
     max_serial_buffer_size = 8 # maximum message size in bytes which can be sent to serial device
     line_terminator = "\r\n"   # character used to encode a new line
     message_terminator = "# "  # characters used to encode the end of mesdsages sent by serial device
-    encoding = "utf-8"
+    encoding = "utf-8"         # encoding of messages
+    tec_driver_boards = 5      # number of TEC driver boards, please make sure to set the proper board number below as well  # noqa: E501
 
 [API]
     # This section contains configuration flags for the API
@@ -190,7 +191,7 @@ DEFAULT_HW_CONFIG_TOML: str = r"""# author: Adrian Zwenger
             # describes the connector label of a connected LED
             # {1 --> J3, 2 --> J4, 3 --> J5, 4 --> J6}
             type = "integer"
-            valid_values = [1, 4]
+            valid_values = [1, 3]
 
         [API.TEC.ch]
             # LED channel as known by LED driver

@@ -29,7 +29,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
     )
 
     right_side: _flt.Control = _flt.Column(
-        width=page.width * 0.49,
+        height=page.height,
+        width=page.width * 0.46,
         # expand=False,
         controls=[
             playlist_container,
@@ -38,22 +39,19 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
     )
 
     left_side: _flt.Control = _flt.Column(
-        scroll=None,
         height=page.height,
-        width=page.width * 0.49,
-        expand=True,
+        width=page.width * 0.46,
+        scroll=_flt.ScrollMode.ADAPTIVE,
         controls=[
             health_monitor,
         ],
-        alignment=_flt.MainAxisAlignment.START,
-        horizontal_alignment=_flt.CrossAxisAlignment.START,
     )
 
     async def page_resize(e: _flt.ControlEvent) -> None:
         if e.page.route == "/":
             left_side.height = right_side.height = e.page.height
-            left_side.width = e.page.width * 0.49
-            right_side.width = e.page.width * 0.49
+            left_side.width = e.page.width * 0.46
+            right_side.width = e.page.width * 0.46
 
             playlist_container.height = e.page.height - button_container.height - 10
             # button_container.height = e.page.height * 0.1

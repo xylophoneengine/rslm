@@ -175,7 +175,7 @@ def create_navigation_rail(
     page: _flt.Page, select_idx: _tp.Optional[int] = 0
 ) -> _flt.NavigationRail:
     expert_mode_indicator: _flt.Control = _flt.Text(
-        "Expert\nMode" if page.expert_mode else "Normal\nMode"  # type: ignore
+        selectable=True, value="Expert\nMode" if page.expert_mode else "Normal\nMode"  # type: ignore
     )
 
     async def __expert_mode_state_change(e: _flt.ControlEvent):

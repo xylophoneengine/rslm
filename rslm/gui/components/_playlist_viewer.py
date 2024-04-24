@@ -667,7 +667,7 @@ class Playlist(flt.UserControl):
         )
 
     def build(self) -> flt.Control:
-        _contents: List[flt.Control] = [flt.Text(value=self.title)]
+        _contents: List[flt.Control] = [flt.Text(selectable=True, value=self.title)]
 
         self.track_column: flt.Column = flt.Column(
             controls=[],
@@ -714,7 +714,7 @@ class Playlist(flt.UserControl):
                 await _e.page.update_async()
 
             _alert: flt.AlertDialog = flt.AlertDialog(
-                title=flt.Text("Please choose an item to add."),
+                title=flt.Text("Please choose an item to add.", selectable=True),
                 modal=False,
                 open=True,
                 actions_alignment=flt.MainAxisAlignment.END,
@@ -1107,6 +1107,7 @@ class Track(flt.UserControl):
     ) -> flt.Card:
         text_rows: List[flt.Control] = [
             flt.Text(
+                selectable=True,
                 value=f"{short_name}",
                 size=20,
                 weight=flt.FontWeight.BOLD,
@@ -1128,7 +1129,7 @@ class Track(flt.UserControl):
         #                 flt.icons.ACCESS_TIME,
         #                 tooltip="Delay in seconds before the command is executed.",
         #             ),
-        #             flt.Text(value=f"{_t} s"),
+        #             flt.Text(selectable=True,value=f"{_t} s"),
         #         ]
         #     )
         # )
@@ -1140,6 +1141,7 @@ class Track(flt.UserControl):
                         [
                             flt.Icon(name=flt.icons.DRAG_HANDLE),
                             flt.Text(
+                                selectable=True,
                                 ref=self.idx_text,
                                 value=f"Track {self.playlist.tracks.index(self) + 1}:",
                             ),
@@ -1159,7 +1161,9 @@ class Track(flt.UserControl):
                                 flt.icons.ACCESS_TIME,
                                 tooltip="Delay in seconds before the command is executed.",
                             ),
-                            flt.Text(value=f"{_t} s", ref=self.delay_text),
+                            flt.Text(
+                                selectable=True, value=f"{_t} s", ref=self.delay_text
+                            ),
                         ]
                     )
                 ]
@@ -1233,7 +1237,7 @@ class Track(flt.UserControl):
             label = f"Viewing Track {self.playlist.tracks.index(self) + 1}"
 
         app_bar: flt.AppBar = flt.AppBar(
-            title=flt.Text(label),
+            title=flt.Text(label, selectable=True),
             bgcolor=flt.colors.SURFACE_VARIANT,
             actions=[],
         )
@@ -1280,9 +1284,11 @@ class Track(flt.UserControl):
 
         if isinstance(self.data, ConsecutiveCommands):
             if self.data.short_name:
-                contents.append(flt.Text(value=self.data.short_name, size=20))
+                contents.append(
+                    flt.Text(selectable=True, value=self.data.short_name, size=20)
+                )
             if self.data.description:
-                contents.append(flt.Text(self.data.description))
+                contents.append(flt.Text(selectable=True, value=self.data.description))
 
         if self.playlist.edit_mode:
             contents.append(self.delay_input_ctrl)
@@ -1314,7 +1320,9 @@ class Track(flt.UserControl):
 
             _content = self._build_generic_cmd_card(
                 icon_buttons=actions,
-                text=flt.Text(ref=self.info_text, value=str(self.data)),
+                text=flt.Text(
+                    selectable=True, ref=self.info_text, value=str(self.data)
+                ),
             )
         elif isinstance(self.data, list):
             actions: List[flt.Control] = [
@@ -1386,7 +1394,9 @@ class DraggableTrack(Track):
 
             _content = self._build_generic_cmd_card(
                 icon_buttons=actions,
-                text=flt.Text(ref=self.info_text, value=str(self.data)),
+                text=flt.Text(
+                    selectable=True, ref=self.info_text, value=str(self.data)
+                ),
             )
         elif isinstance(self.data, list):
             actions: List[flt.Control] = [
@@ -1486,7 +1496,9 @@ class DraggableTrack(Track):
             return await __abort(e)
 
         _alert: flt.AlertDialog = flt.AlertDialog(
-            title=flt.Text("Are you sure you want to delete this element?"),
+            title=flt.Text(
+                selectable=True, value="Are you sure you want to delete this element?"
+            ),
             actions_alignment=flt.MainAxisAlignment.END,
             actions=[
                 flt.ElevatedButton(
@@ -1532,7 +1544,10 @@ class DraggableTrack(Track):
 
         contents: List[flt.Control] = [
             flt.AppBar(
-                title=flt.Text(f"Editing Track {self.playlist.tracks.index(self) + 1}"),
+                title=flt.Text(
+                    selectable=True,
+                    value=f"Editing Track {self.playlist.tracks.index(self) + 1}",
+                ),
                 bgcolor=flt.colors.SURFACE_VARIANT,
                 actions=[flt.TextButton(text="Save changes.", on_click=apply_changes)],
             ),
@@ -1543,7 +1558,10 @@ class DraggableTrack(Track):
         ):
             # non-expert users may not edit this command
             contents.append(
-                flt.Text("Expert mode needs to be enabled to edit this command.")
+                flt.Text(
+                    selectable=True,
+                    value="Expert mode needs to be enabled to edit this command.",
+                )
             )
         else:
             if self.data.sorted_param_list:
@@ -1551,7 +1569,10 @@ class DraggableTrack(Track):
                 contents.append(self.cmd_editor)
             else:
                 contents.append(
-                    flt.Text("This command does not contain any parameters.")
+                    flt.Text(
+                        selectable=True,
+                        value="This command does not contain any parameters.",
+                    )
                 )
 
         _e.page.views.append(

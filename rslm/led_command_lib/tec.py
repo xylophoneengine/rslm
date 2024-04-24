@@ -38,6 +38,77 @@ class TecStatus(_BaseTecCommand):
         # raise NotImplementedError("tec commands are currently not supported")
 
     def _parse_cmd_result(self, msg: str) -> None:
+        """
+        Example dict:
+            {
+                'timestamp': 1713959861.6167622,
+                'Board 1': {
+                    'TEC FW-Version': '0.5.1-simulation',
+                    'TEC state': 'stopped',
+                    'Channel 1': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    },
+                    'Channel 2': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    }
+                },
+                'Board 2': {
+                    'TEC FW-Version': '0.5.1-simulation',
+                    'TEC state': 'stopped',
+                    'Channel 1': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    },
+                    'Channel 2': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    }
+                },
+                'Board 3': {
+                    'TEC FW-Version': '0.5.1-simulation',
+                    'TEC state': 'stopped',
+                    'Channel 1': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    },
+                    'Channel 2': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    }
+                },
+                'Board 4': {
+                    'TEC FW-Version': '0.5.1-simulation',
+                    'TEC state': 'stopped',
+                    'Channel 1': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    },
+                    'Channel 2': {
+                        'LED temp (wanted)': '0.000 °C',
+                        'LED temp (current)': '0.000 °C',
+                        'Heatsink temp': '0.000 °C',
+                        'Fan speed': '-1.000 rpm'
+                    }
+                }
+            }
+        """
+
         def __parse_tec_status(
             tec_status_str,
         ) -> _tp.Dict[str, _tp.Union[str, _tp.Dict[str, str]]]:

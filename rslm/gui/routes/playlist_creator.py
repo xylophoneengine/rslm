@@ -20,7 +20,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
             playlist = playlist_viewer.get_playlist()
             if not playlist:
                 e.page.snack_bar = _flt.SnackBar(
-                    content=_flt.Text("The playlist is empty."), bgcolor="red"
+                    content=_flt.Text(selectable=True, value="The playlist is empty."),
+                    bgcolor="red",
                 )
                 e.page.snack_bar.open = True
                 e.page.update()
@@ -57,7 +58,8 @@ def create_view(page: _flt.Page, route: str) -> _flt.View:
 
         await e.page.set_clipboard_async(val)
         e.page.snack_bar = _flt.SnackBar(
-            content=_flt.Text("Playlist copied to clipboard."), bgcolor="green"
+            content=_flt.Text(selectable=True, value="Playlist copied to clipboard."),
+            bgcolor="green",
         )
         e.page.snack_bar.open = True
         await e.page.update_async()
